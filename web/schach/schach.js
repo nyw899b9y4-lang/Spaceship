@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=4';
-import { JOKES, LINES, TIPS } from './sprueche.js?v=10';
+import { JOKES, LINES, TIPS } from './sprueche.js?v=12';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -246,7 +246,7 @@ const pid = (s, i) => `schachzuzweit-${room}-${s}${i}`;
 const token = store.get('token') || rnd(20); store.set('token', token);
 const linked = () => !!conn?.open;
 function send(x) { if (linked()) { try { conn.send(x); } catch { /* wird neu verbunden */ } } }
-const status = () => send({ t: 'hi', name: me.name, cam: !!cam, mic: !!mic, vis: !document.hidden, v: S.v });
+const status = () => send({ t: 'hi', name: me.name, cam: !!cam, mic: !!mic, r: !!tune, vis: !document.hidden, v: S.v });
 
 function openPeer() {
   peer?.destroy();
@@ -282,7 +282,7 @@ function onData(d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'state') receive(d.s);
   else if (d.t === 'hi') {
-    you = { name: String(d.name || '').slice(0, 24), cam: !!d.cam, mic: !!d.mic, vis: d.vis !== false };
+    you = { name: String(d.name || '').slice(0, 24), cam: !!d.cam, mic: !!d.mic, r: !!d.r, vis: d.vis !== false };
     if (you.name) store.set('you:' + room, you.name);
     if (d.v !== S.v) send({ t: 'state', s: S });
     draw(); drawCams(); media();
@@ -290,6 +290,8 @@ function onData(d) {
   else if (d.t === 'chat') chatIn(d);
   else if (d.t === 'got') { const m = chat.find(x => x.id === d.id); if (m && !m.ok) { m.ok = true; chatSave(); chatDraw(); } }
   else if (d.t === 'chatlog') chat.slice(-60).forEach(m => send({ t: 'chat', id: m.id, x: m.x, by: m.by, at: m.at, old: 1 }));
+  else if (d.t === 'tip' && Object.hasOwn(TIPS, d.k) && Number.isInteger(d.i)) showTip(d.k, d.i, d.x);
+  else if (d.t === 'keep') mayTurn = false;
   else if (d.t === 'joke' && Number.isInteger(d.i) && JOKES[d.i]) joke(d.i);
   else if (d.t === 'please' && !cam) {
     confirmBox(`${youName()} möchte dich beim Spielen sehen. Dein Kopf erscheint dann auch als Comic-König auf dem Brett. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
@@ -403,10 +405,11 @@ $('camOff').onclick = () => camera(false);
 $('mic').onclick = () => micro(!mic);
 $('askCam').onclick = () => { send({ t: 'please' }); $('youTxt').textContent = 'Anfrage gesendet'; $('askCam').disabled = true; setTimeout(() => { $('askCam').disabled = false; }, 8000); };
 
-function endMedia() { if (pc) { pc.onconnectionstatechange = null; pc.close(); } pc = null; pcId = ''; senders = {}; $('vYou').srcObject = null; }
+function endMedia() { if (pc) { pc.onconnectionstatechange = null; pc.close(); pc.quit(); } pc = null; pcId = ''; senders = {}; $('vYou').srcObject = null; }
 function makePc(id) {
   endMedia();
   const p = pc = new RTCPeerConnection(peer.options.config); pcId = id; pcAt = Date.now();
+  p.gone = new Promise(r => { p.quit = r; }); // Vorgänge auf einer geschlossenen Verbindung enden nie: damit nicht darauf warten
   const st = new MediaStream(); $('vYou').srcObject = st;
   // Netzwerkwege erst nach Angebot/Antwort schicken, sonst verwirft sie die Gegenseite
   let held = [];
@@ -427,7 +430,7 @@ async function media() {
     senders = { video: p.addTransceiver('video', { direction: 'sendrecv' }).sender, audio: p.addTransceiver('audio', { direction: 'sendrecv' }).sender };
     await Promise.all([senders.video.replaceTrack(cam), senders.audio.replaceTrack(mic)]);
     await p.setLocalDescription(await p.createOffer());
-    p.sendSdp();
+    if (p === pc) p.sendSdp();
   } catch (e) { console.warn(e); }
 }
 let queue = Promise.resolve();
@@ -436,14 +439,16 @@ async function doSignal(d) {
   if (d.redo) { endMedia(); return media(); }
   if (d.sdp?.type === 'offer' && seat === 'b') {
     const p = makePc(d.id);
-    await p.setRemoteDescription(d.sdp);
-    for (const t of p.getTransceivers()) { t.direction = 'sendrecv'; senders[t.receiver.track.kind] = t.sender; }
-    await Promise.all([senders.video?.replaceTrack(cam), senders.audio?.replaceTrack(mic)]);
-    await p.setLocalDescription(await p.createAnswer());
-    p.sendSdp();
+    await Promise.race([p.gone, (async () => {
+      await p.setRemoteDescription(d.sdp);
+      for (const t of p.getTransceivers()) { t.direction = 'sendrecv'; senders[t.receiver.track.kind] = t.sender; }
+      await Promise.all([senders.video?.replaceTrack(cam), senders.audio?.replaceTrack(mic)]);
+      await p.setLocalDescription(await p.createAnswer());
+      if (p === pc) p.sendSdp();
+    })()]);
   } else if (pc && d.id === pcId) {
-    if (d.sdp?.type === 'answer') await pc.setRemoteDescription(d.sdp);
-    else if (d.ice) await pc.addIceCandidate(d.ice);
+    if (d.sdp?.type === 'answer') await Promise.race([pc.gone, pc.setRemoteDescription(d.sdp)]);
+    else if (d.ice) await Promise.race([pc.gone, pc.addIceCandidate(d.ice)]);
   }
 }
 async function play() {
@@ -529,23 +534,49 @@ $('okta').onclick = tellJoke;
 setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide etwas erzählen
   if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 180000) tellJoke();
 }, 5000);
-// Bruno schlägt etwas vor oder dreht selbst am Radio (nur auf diesem Gerät)
+// Bruno schlägt etwas vor, dreht am Radio oder achtet auf die Haltung.
+// Platz a gibt den Takt vor, beide sehen dasselbe. Der Knopf wirkt nur auf dem eigenen Gerät.
 const born = Date.now(), done = {};
-let radioSince = 0, tipAt = 0, mayTurn = true;
-const oneOf = l => l[Math.floor(Math.random() * l.length)];
-function tip() {
-  if (!seated || oktaMode === 'aus' || document.hidden || over() || !$('say').hidden || document.querySelector('dialog[open]')) return;
-  const now = Date.now(), min = (now - born) / 60000;
-  if (now - lastTalk < 15000 || now - tipAt < 90000) return;
-  const tell = (k, text, act, btn) => { done[k] = now; tipAt = now; say(text, act, btn); };
-  if (!tune && min > 1 && now - (done.on || 0) > 12 * 60000) return tell('on', oneOf(TIPS.on), 'wave', { label: 'Jazz an', run: () => radioOn('jazz') });
-  if (tune && mayTurn && now - radioSince > 8 * 60000) {
-    const old = station, ids = Object.keys(STATIONS), next = ids[(ids.indexOf(old) + 1) % ids.length];
-    radioOn(next);
-    return tell('swap', oneOf(TIPS.swap).replace('{s}', STATIONS[next].name), 'toast', { label: `Zurück zu ${STATIONS[old].name}`, run: () => { mayTurn = false; radioOn(old); } });
+let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a';
+const pickI = l => Math.floor(Math.random() * l.length);
+const tipFree = () => seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
+function showTip(k, i, x) {
+  const now = Date.now(), text = TIPS[k]?.[i]; if (!text) return;
+  done[k] = tipAt = lastTalk = now;
+  if (k === 'on') return say(text, 'wave', tune ? null : { label: 'Jazz an', run: () => radioOn('jazz') });
+  if (k === 'swap') {
+    if (!STATIONS[x]) return; radioSince = now;
+    const t = text.replace('{s}', STATIONS[x].name), old = station;
+    if (!tune) return say(t, 'toast', { label: `${STATIONS[x].name} einschalten`, run: () => radioOn(x) });
+    if (old !== x) radioOn(x);
+    return say(t, 'toast', { label: `Zurück zu ${STATIONS[old === x ? 'jazz' : old].name}`, run: () => { mayTurn = false; send({ t: 'keep' }); radioOn(old === x ? 'jazz' : old); } });
   }
-  if (linked() && min > 3 && !cam && !done.cam) return tell('cam', TIPS.cam[0], 'wave', { label: 'Kamera einschalten', run: () => camera(true) });
-  if (linked() && min > 5 && !chat.length && !done.chat) tell('chat', TIPS.chat[0], 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
+  if (k === 'cam') return say(text, 'wave', cam ? null : { label: 'Kamera einschalten', run: () => camera(true) });
+  if (k === 'chat') return say(text, 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
+  if (k === 'pose' && (x === 'a' || x === 'b')) { poseWho = other(x); say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
+}
+function giveTip(k, x) { const i = pickI(TIPS[k]); send({ t: 'tip', k, i, x }); showTip(k, i, x); }
+function tip() {
+  const now = Date.now(), min = (now - born) / 60000, music = !!tune || !!(linked() && you?.r);
+  if (!music) radioSince = 0; else if (!radioSince) radioSince = now;
+  if (!tipFree() || now - lastTalk < 15000 || now - tipAt < 90000) return;
+  if (slouch && now - (done.pose || 0) > 8 * 60000) { slouch = false; return giveTip('pose', seat); } // selbst an der Kamera erkannt
+  if (linked() && seat === 'b') return;
+  if (!music && min > 1 && now - (done.on || 0) > 12 * 60000) return giveTip('on');
+  if (music && mayTurn && now - radioSince > 8 * 60000) { const ids = Object.keys(STATIONS); return giveTip('swap', ids[(ids.indexOf(station) + 1) % ids.length]); }
+  if (linked() && min > 3 && !done.cam && !(cam && you?.cam)) return giveTip('cam');
+  if (linked() && min > 5 && !done.chat && !chat.length) return giveTip('chat');
+  if (min > 10 && now - (done.pose || born) > 15 * 60000) giveTip('pose', linked() ? poseWho : seat);
+}
+// Haltung: Vergleich mit der eigenen Sitzposition der ersten Sekunden. Bleibt auf dem Gerät.
+let base = null, badSince = 0, slouch = false;
+function posture(h, v) {
+  if (!h.on || !h.box) { badSince = 0; return; }
+  const y = h.box.y / v.videoHeight, z = h.box.h / v.videoHeight, now = Date.now();
+  if (!base) base = { y, z, n: 0 };
+  if (base.n < 60) { base.n++; base.y += (y - base.y) / base.n; base.z += (z - base.z) / base.n; return; }
+  const bad = y - base.y > base.z * .4 || z > base.z * 1.35; // Kopf abgesackt oder weit zum Bildschirm gebeugt
+  if (!bad) { badSince = 0; slouch = false; base.y += (y - base.y) * .001; base.z += (z - base.z) * .001; } else if (!badSince) badSince = now; else if (now - badSince > 12000) slouch = true;
 }
 setInterval(tip, 5000);
 async function wakeOkta() {
@@ -567,12 +598,13 @@ async function kingLoop() {
     let redraw = false;
     for (const k of ['me', 'you']) {
       const h = heads[k], v = kings && !document.hidden && source[k](), was = h.on;
-      if (!v) h.reset();
+      if (!v) { h.reset(); if (k === 'me') { base = null; badSince = 0; slouch = false; } }
       else if (!kingsBad) {
         try { await loadHeads(); } catch (e) { console.warn(e); kingsBad = true; setTimeout(() => { kingsBad = false; }, 60000); continue; }
         if (source[k]() !== v) { h.reset(); redraw ||= was; continue; } // inzwischen ausgeschaltet
         const t = performance.now();
         h.update(v, colorOf(k === 'me' ? seat : other(seat)) === 'w');
+        if (k === 'me') posture(h, v);
         pause = Math.max(k === 'me' || pause === 300 ? 90 : pause, (performance.now() - t) * 2.5); // schwache Geräte schonen
       }
       if (h.on !== was) redraw = true;
@@ -616,7 +648,7 @@ function radioUi(t) {
 }
 function radioOff(t) { const a = tune; tune = null; if (a) { a.onerror = a.onplaying = null; a.pause(); a.removeAttribute('src'); a.load(); } radioUi(t); }
 function radioOn(id) {
-  station = id; store.set('sender', id); radioSince = Date.now();
+  station = id; store.set('sender', id); radioSince = Date.now(); setTimeout(status, 0);
   const a = tune || new Audio(); tune = a; // dasselbe Element weiterverwenden: iPhone erlaubt das Umschalten sonst nicht
   a.src = STATIONS[id].url; a.volume = +$('vol').value;
   if (Math.abs(a.volume - $('vol').value) > .01) $('vol').hidden = true; // iPhone und iPad: nur Gerätetasten

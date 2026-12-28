@@ -42,5 +42,13 @@ export const TIPS = {
   on: ['Ganz schön still hier. Schalte mal das Jazzradio an.', 'Mit etwas Jazz denkt es sich leichter. Soll ich?'],
   swap: ['Ich drehe mal am Radio. Jetzt kommt {s}.', 'Zeit für etwas anderes. Ich schalte um auf {s}.'],
   cam: ['Ich würde euch gern sehen. Magst du deine Kamera einschalten?'],
+  pose: [
+    '{a}, setz dich mal gerade hin. Denk an deinen Physiotherapeuten.',
+    '{a}, Schultern runter, Rücken lang. So wie ich. Also, anders als ich.',
+    'Kleine Haltungskontrolle. {a}, Kopf hoch, dein König macht es auch.',
+    '{a}, rück ein Stück vom Bildschirm weg. Die Figuren beißen nicht.',
+    '{a}, einmal strecken bitte. Ich schaue zu und bin stolz.',
+    '{a}, du sitzt wie ein Springer. Ein Turm wäre besser. Schön gerade.',
+  ],
   chat: ['Ihr seid so leise. Schreib doch mal etwas Nettes in den Chat.'],
 };

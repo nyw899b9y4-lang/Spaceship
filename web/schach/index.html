@@ -203,13 +203,13 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 </div>
 <dialog id="more"><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div><fieldset id="stations"><legend>Radiosender</legend></fieldset><div class="row" style="margin:0"><button id="kings"></button><button id="oktaMode"></button><button id="own">Mit anderem Gerät weiterspielen</button></div>
  <div id="movesAll" aria-label="Alle Züge"></div>
- <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Das Radio (Radio Swiss) hörst nur du.</p>
+ <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Daran merkt Bruno auch, ob du krumm sitzt. Das Radio (Radio Swiss) hörst nur du.</p>
  <button class="main" id="close">Zurück zum Brett</button></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
 <dialog id="phone"><h2>Auf anderem Gerät weiterspielen</h2><p style="margin-top:6px">Scanne den Code mit der Kamera von iPhone oder iPad. Du behältst deinen Platz, die Partie geht dort weiter.</p><div id="qr"></div><div class="row"><button class="main" id="gone">Bin drüben, hier beenden</button><button id="ownCopy">Link kopieren</button><button id="stay">Abbrechen</button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=11"></script>
+<script type="module" src="schach.js?v=12"></script>
 </body>
 </html>
