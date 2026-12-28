@@ -1,7 +1,7 @@
 // Schach zu zweit – Züge, Bild und Ton laufen direkt zwischen zwei Geräten (WebRTC).
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
-import { Head, load as loadHeads } from './kopf.js?v=4';
+import { Head, load as loadHeads } from './kopf.js?v=17';
 import { JOKES, LINES, TIPS } from './sprueche.js?v=12';
 
 const $ = id => document.getElementById(id);
@@ -659,6 +659,8 @@ async function kingLoop() {
         if (v === stillIn && h.on && !stillIn.fresh) continue; // gleiches Standbild nicht neu zeichnen
         stillIn.fresh = false;
         const t = performance.now();
+        await new Promise(requestAnimationFrame); // die beiden Köpfe nie im selben Bildtakt zeichnen
+        if (source[k]() !== v) { h.reset(); redraw ||= was; continue; }
         h.update(v, colorOf(k === 'me' ? seat : other(seat)) === 'w');
         if (k === 'me') posture(h, v);
         pause = Math.max(k === 'me' || pause === 300 ? 90 : pause, (performance.now() - t) * 2.5); // schwache Geräte schonen

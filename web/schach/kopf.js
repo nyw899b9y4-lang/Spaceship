@@ -3,7 +3,8 @@ const V = new URL('vendor/mediapipe/', import.meta.url).href;
 const N = 144, OUT = 192;
 let loading = null, det = null, seg = null;
 const mk = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const ctx = (c, r) => c.getContext('2d', r ? { willReadFrequently: true } : undefined);
+// Immer im Arbeitsspeicher zeichnen: Safari führt GPU-Zeichnungen verzögert aus und kann dabei Bilder vertauschen
+const ctx = c => c.getContext('2d', { willReadFrequently: true });
 
 export function load() {
   return loading ||= (async () => {
@@ -15,7 +16,6 @@ export function load() {
   })().catch(e => { loading = null; throw e; });
 }
 
-const full = mk(320, 240), zoom = mk(256), crop = mk(N), head = mk(N), sil = mk(N);
 const blur = (a, r) => { // Mittelwert-Weichzeichner, zwei Durchgänge
   const t = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * r + 1, cl = v => (v < 0 ? 0 : v >= N ? N - 1 : v);
   for (let y = 0; y < N; y++) { let s = 0; for (let k = -r; k <= r; k++) s += a[y * N + cl(k)]; for (let x = 0; x < N; x++) { t[y * N + x] = s / n; s += a[y * N + cl(x + r + 1)] - a[y * N + cl(x - r)]; } }
@@ -24,11 +24,15 @@ const blur = (a, r) => { // Mittelwert-Weichzeichner, zwei Durchgänge
 };
 
 export class Head {
-  constructor() { this.canvas = mk(OUT); this.on = false; this.reset(); }
+  constructor() {
+    // eigene Flächen je Kopf, damit sich die beiden Gesichter nie vermischen
+    this.c = { full: mk(320, 240), zoom: mk(256), crop: mk(N), head: mk(N), sil: [mk(N), mk(N)] };
+    this.canvas = mk(OUT); this.on = false; this.reset(); }
   reset() { this.box = null; this.seen = 0; this.tone = null; this.mask = null; this.on = false; }
 
   // true, wenn ein Kopf gezeichnet wurde
   update(video, white) {
+    const { full, zoom, crop } = this.c;
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !det || !seg) return false;
     full.width = 320; full.height = Math.round(320 * vh / vw);
@@ -48,7 +52,7 @@ export class Head {
     const zs = h * 3.2, zx = cx - zs / 2, zy = cy - zs * .52, zc = ctx(zoom);
     zc.fillStyle = '#777'; zc.fillRect(0, 0, 256, 256); zc.drawImage(video, zx, zy, zs, zs, 0, 0, 256, 256);
     const r = seg.segment(zoom), M = r.confidenceMasks[0], ma = M.getAsFloat32Array(), mw = M.width, mh = M.height;
-    const cs = h * 2.1, x0 = cx - cs / 2, y0 = cy - h * 1.32, cc = ctx(crop, 1);
+    const cs = h * 2.1, x0 = cx - cs / 2, y0 = cy - h * 1.32, cc = ctx(crop);
     cc.fillStyle = '#777'; cc.fillRect(0, 0, N, N); cc.drawImage(video, x0, y0, cs, cs, 0, 0, N, N);
     let A = new Float32Array(N * N);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -99,17 +103,17 @@ export class Head {
       for (let c = 0; c < 3; c++) { const v = Math.min(255, Math.max(0, q + (out[i * 3 + c] - l) * sat * Math.min(1.6, q / l))); d[i * 4 + c] = v * (1 - line) + ink[c] * line; }
       d[i * 4 + 3] = 255 * Math.min(1, Math.max(0, (A[i] - .42) * 7));
     }
-    ctx(head).putImageData(img, 0, 0);
+    ctx(this.c.head).putImageData(img, 0, 0);
   }
 
   compose(white, A) {
-    const g = ctx(this.canvas), s = ctx(sil), ink = '#33101c', pale = '#fffaf6', z = OUT / N, S = OUT * .9, ox = (OUT - S) / 2, oy = OUT - S + 4;
+    const { head } = this.c, g = ctx(this.canvas), ink = '#33101c', pale = '#fffaf6', z = OUT / N, S = OUT * .9, ox = (OUT - S) / 2, oy = OUT - S + 4;
     let x1 = N, x2 = 0, y1 = N, xs = 0, c = 0; // Lage des Kopfes
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (A[y * N + x] > .5) { if (y < y1) y1 = y; if (x < x1) x1 = x; if (x > x2) x2 = x; }
     for (let y = y1; y < Math.min(N, y1 + 10); y++) for (let x = 0; x < N; x++) if (A[y * N + x] > .5) { xs += x; c++; }
     g.clearRect(0, 0, OUT, OUT); if (!c) return;
-    const ring = (col, w) => { s.globalCompositeOperation = 'copy'; s.drawImage(head, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = col; s.fillRect(0, 0, N, N); for (let a = 0; a < 16; a++) g.drawImage(sil, ox + Math.cos(a * Math.PI / 8) * w, oy + Math.sin(a * Math.PI / 8) * w, S, S); };
-    ring(white ? ink : pale, 8); ring(white ? pale : ink, 5);
+    const ring = (col, w, sil) => { const s = ctx(sil); s.globalCompositeOperation = 'copy'; s.drawImage(head, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = col; s.fillRect(0, 0, N, N); for (let a = 0; a < 16; a++) g.drawImage(sil, ox + Math.cos(a * Math.PI / 8) * w, oy + Math.sin(a * Math.PI / 8) * w, S, S); };
+    ring(white ? ink : pale, 8, this.c.sil[0]); ring(white ? pale : ink, 5, this.c.sil[1]);
     g.drawImage(head, ox, oy, S, S);
     // Krone in der Farbe der Seite
     const kx = ox + xs / c * S / N, ky = Math.max(44, oy + y1 * S / N + 14), w = Math.min(78, (x2 - x1) * S / N * .62), hh = 40;
