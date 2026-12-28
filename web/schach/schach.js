@@ -475,32 +475,22 @@ function drawCams() {
 
 // ---------- Bruno, das Faultier ----------
 // Sprüche ergeben sich aus dem Spielstand, darum hören beide dasselbe.
-let okta = null, oktaMode = store.get('okta') || 'laut', sayTimer = 0, lastTalk = Date.now();
-const MODES = { laut: 'Bruno: spricht laut', leise: 'Bruno: nur Sprechblase', aus: 'Bruno: aus' };
-const synth = window.speechSynthesis;
+let okta = null, oktaMode = store.get('okta') === 'aus' ? 'aus' : 'an', sayTimer = 0, lastTalk = Date.now();
+const MODES = { an: 'Bruno: an', aus: 'Bruno: aus' }; // Bruno schreibt nur, er spricht nicht
 function oktaUi() {
   $('oktaMode').textContent = MODES[oktaMode]; $('okta').hidden = oktaMode === 'aus';
-  if (oktaMode !== 'laut') synth?.cancel();
   if (oktaMode === 'aus') hush();
   okta?.run(seated && oktaMode !== 'aus' && !document.hidden);
 }
-$('oktaMode').onclick = () => { const k = Object.keys(MODES); oktaMode = k[(k.indexOf(oktaMode) + 1) % 3]; store.set('okta', oktaMode); oktaUi(); };
-function hush() { clearTimeout(sayTimer); $('say').hidden = true; okta?.hush(); if (tune) tune.volume = +$('vol').value; }
+$('oktaMode').onclick = () => { oktaMode = oktaMode === 'an' ? 'aus' : 'an'; store.set('okta', oktaMode); oktaUi(); };
+function hush() { clearTimeout(sayTimer); $('say').hidden = true; okta?.hush(); }
 function say(text, act, btn) { // btn: { label, run } für Vorschläge
   lastTalk = Date.now();
   if (oktaMode === 'aus' || !seated || document.hidden) return;
   hush(); $('sayT').textContent = text; $('say').hidden = false;
-  $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); synth?.cancel(); btn.run(); }; }
-  const ms = Math.max(btn ? 13000 : 4500, text.length * 95);
+  $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); btn.run(); }; }
+  const ms = Math.max(btn ? 13000 : 4500, text.length * 105);
   okta?.play(act); okta?.talk(Math.max(3600, text.length * 76)); sayTimer = setTimeout(hush, ms + 600);
-  if (oktaMode === 'laut' && synth) {
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.pitch = .8; u.rate = .9; u.volume = .75;
-    const v = synth.getVoices().find(x => /^de/i.test(x.lang)); if (v) u.voice = v;
-    u.onstart = () => { if (tune) tune.volume = +$('vol').value * .35; };
-    u.onend = () => { okta?.hush(); if (tune) tune.volume = +$('vol').value; };
-    synth.speak(u);
-  }
 }
 const nameOf = s => (s === seat ? me.name || (seat === 'a' ? 'Spieler eins' : 'Spieler zwei') : you?.name || store.get('you:' + room) || (seat === 'a' ? 'Spieler zwei' : 'Spieler eins'));
 function line(kind, by, act) {
@@ -619,7 +609,7 @@ kingLoop();
 let lock = null;
 async function visible() {
   if (!seated) return;
-  oktaUi(); if (document.hidden) { synth?.cancel(); hush(); }
+  oktaUi(); if (document.hidden) hush();
   if (document.hidden) {
     if (cam) { const t = cam; cam = null; t.stop(); }
     if (mic) { const t = mic; mic = null; t.stop(); }
