@@ -35,6 +35,6 @@ export async function advise(fen, opp) {
   }
   const saved = !m.captured && W[m.piece] >= 3 && g.isAttacked(m.from, m.color === 'w' ? 'b' : 'w');
   const why = mate ? 'Das ist Schachmatt!' : r.mate > 0 ? `So erzwingst du Matt in ${r.mate}.` : m.promotion ? 'Der Bauer wird zur Dame.' : m.captured ? `Du schlägst ${DEN[m.captured]}${check ? ' und gibst Schach' : ''}.` : /[kq]/.test(m.flags) ? 'Rochade: Dein König kommt in Sicherheit.' : check ? 'Du gibst Schach und bestimmst, was passiert.' : saved ? 'So bringst du die angegriffene Figur in Sicherheit.' : threat ? 'Das hält die Drohung auf.' : W[m.piece] === 3 && /[18]$/.test(m.from) ? 'Eine Figur mehr im Spiel.' : 'Das macht deine Stellung am stärksten.';
-  return { from: m.from, to: m.to, first: `${threat}${lage(r.cp, r.mate)} Schau dir mal ${DEIN[m.piece]} auf ${m.from} an.`, full: `Zieh ${DEN[m.piece]} von ${m.from} nach ${m.to}. ${why}` };
+  return { from: m.from, to: m.to, promo: m.promotion || '', first: `${threat}${lage(r.cp, r.mate)} Schau dir mal ${DEIN[m.piece]} auf ${m.from} an.`, full: `${threat}Zieh ${DEN[m.piece]} von ${m.from} nach ${m.to}. ${why}` };
 }
 export async function judge(fen) { const r = await search(fen, 900), s = fen.split(' ')[1] === 'w' ? 1 : -1; return { cp: r.cp * s, mate: r.mate && r.mate * s }; } // aus Sicht von Weiß

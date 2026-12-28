@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
-import { advise, judge } from './rat.js?v=29';
+import { advise, judge } from './rat.js?v=30';
 import { JOKES, LINES, TIPS, ART } from './sprueche.js?v=26';
 
 const $ = id => document.getElementById(id);
@@ -55,7 +55,7 @@ function valid(s) {
 function change(patch) {
   const old = S;
   S = { ...S, ...patch, v: S.v + 1 };
-  G = replay(S.m); sel = null; comment(old);
+  G = replay(S.m); sel = null; newPos(); comment(old);
   store.set('p:' + room, S);
   send({ t: 'state', s: S }); relaySend('stand', { t: 'state', s: S }, true);
   draw();
@@ -67,7 +67,7 @@ function receive(raw, quiet) {
   if (r.s.v < S.v || (r.s.v === S.v && a < b)) return quiet ? undefined : send({ t: 'state', s: S });
   if (a === b) return;
   const old = S;
-  S = r.s; G = r.g; sel = null; comment(old);
+  S = r.s; G = r.g; sel = null; newPos(); comment(old);
   store.set('p:' + room, S);
   draw();
 }
@@ -95,6 +95,8 @@ function pickPromo() {
 }
 
 // ---------- Zeichnen ----------
+function newPos() { hint = null; if (tipOpen) { tipOpen = false; hush(); } turnAt = Date.now(); }
+let turnAt = Date.now(), offered = -1;
 let hint = null; // von Bruno gezeigter Zug, gilt nur für diese Stellung
 const heads = { me: new Head(), you: new Head() };
 $('board').innerHTML = Array.from({ length: 64 }, () => '<button type="button" class="sq"></button>').join('');
@@ -121,6 +123,7 @@ function draw() {
     if (p?.type === 'k' && seated) { const st = STYLES[colors[colorOf('a') === p.color ? 'a' : 'b']]; if (hd) hd.style = st || null; c.style.setProperty('--farbe', st ? st.light : ''); c.dataset.farbe = st ? 1 : ''; } else c.dataset.farbe = '';
     c.setAttribute('aria-label', q + (p ? ` ${NAME[p.type]} ${p.color === 'w' ? 'weiß' : 'schwarz'}` : ''));
   });
+  arrow();
   if (!seated) return;
 
   let t;
@@ -150,6 +153,14 @@ function draw() {
   $('draw').textContent = iAsk && S.ask.kind === 'draw' ? 'Remis angeboten' : 'Remis anbieten';
   $('again').textContent = iAsk && S.ask.kind === 'new' ? 'Anfrage läuft' : 'Neue Partie';
   drawNet();
+}
+
+// Pfeil für Brunos Vorschlag
+$('board').insertAdjacentHTML('beforeend', '<svg id="pfeil" viewBox="0 0 80 80" aria-hidden="true"><defs><marker id="spitze" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs><path id="strich" marker-end="url(#spitze)"/></svg>');
+function arrow() {
+  const on = hint && hint.v === S.v; $('pfeil').style.display = on ? '' : 'none'; if (!on) return;
+  const at = q => { const i = cells.findIndex(c => c.dataset.q === q); return [(i % 8) * 10 + 5, (i >> 3) * 10 + 5]; }, [a, b] = at(hint.from), [c, d] = at(hint.to), n = Math.hypot(c - a, d - b), k = 3 / n;
+  $('strich').setAttribute('d', `M${a + (c - a) * k} ${b + (d - b) * k}L${c - (c - a) / n * 2} ${d - (d - b) / n * 2}`);
 }
 
 // Tippen oder ziehen
@@ -551,6 +562,7 @@ const pickI = l => Math.floor(Math.random() * l.length);
 const fresh1 = { nice: (store.get('nett') || []).filter(i => TIPS.nice[i]) }; // auch Vorschläge und Komplimente nicht gleich wiederholen
 function pickNew(k, l) { let f = (fresh1[k] ||= []); if (f.length >= l.length) f = fresh1[k] = f.slice(-Math.ceil(l.length / 4)); const left = l.map((_, i) => i).filter(i => !f.includes(i)), i = left.length ? left[pickI(left)] : 0; f.push(i); return i; }
 // Sprüche ergeben sich aus dem Spielstand, darum hören beide dasselbe.
+let tipOpen = false; // Sprechblase gehört zu einem Schachtipp und verschwindet mit dem nächsten Zug
 let okta = null, oktaMode = store.get('okta') === 'aus' ? 'aus' : 'an', sayTimer = 0, lastTalk = Date.now();
 const MODES = { an: 'Bruno: an', aus: 'Bruno: aus' }; // Bruno schreibt nur, er spricht nicht
 function oktaUi() {
@@ -564,6 +576,7 @@ function say(text, act, btn) { // btn: { label, run } für Vorschläge
   lastTalk = Date.now();
   if (oktaMode === 'aus' || !seated || document.hidden) return;
   hush(); const [main, sub = ''] = text.split(' || '); $('sayT').textContent = main; $('sayD').textContent = sub; $('sayD').hidden = !sub; $('say').hidden = false;
+  tipOpen = false; const alt = btn?.alt; $('sayC').hidden = !alt; if (alt) { $('sayC').textContent = alt.label; $('sayC').onclick = () => { hush(); alt.run(); }; }
   $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); btn.run(); }; }
   $('say').style.transform = ''; // hochkant: lange Texte weder ins Kamerabild noch aus dem Bild ragen lassen
   if (!matchMedia('(min-aspect-ratio:5/4)').matches) { const over = $('cams').getBoundingClientRect().bottom + 2 - $('say').getBoundingClientRect().top; if (over > 0) $('say').style.transform = `translateY(${over}px)`; }
@@ -605,7 +618,7 @@ function tellJoke() {
   send({ t: 'joke', i }); joke(i);
 }
 $('okta').onclick = tellJoke;
-$('say').onclick = e => { if (e.target.id !== 'sayB') hush(); }; // antippen schließt die Sprechblase
+$('say').onclick = e => { if (e.target.tagName !== 'BUTTON') { hush(); if (hint) { hint = null; draw(); } } }; // antippen schließt die Sprechblase
 setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide etwas erzählen
   if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 180000) tellJoke();
 }, 5000);
@@ -785,7 +798,10 @@ async function rat() {
   try {
     const a = await advise(G.fen(), youName()); if (S.v !== v) return hush();
     send({ t: 'rat' });
-    say(a.first, 'nod', { label: 'Zug zeigen', ms: 40000, run: () => { if (S.v !== v) return; hint = { v, from: a.from, to: a.to }; draw(); say(a.full, 'wave', { label: 'Danke, Bruno', ms: 30000, run() {} }); } });
+    hint = { v, from: a.from, to: a.to }; draw(); // gleich aufs Brett zeichnen
+    const no = () => { hint = null; draw(); };
+    say(a.full, 'nod', { label: 'Zug annehmen', ms: 90000, run: () => { if (S.v !== v || !canMove()) return no(); hint = null; change({ m: [...S.m, a.from + a.to + a.promo], ask: null }); }, alt: { label: 'Nein, danke', run: no } });
+    tipOpen = true;
   } catch (e) { console.warn(e); say('Mein Kopf streikt gerade. Frag mich gleich noch einmal.', 'doze'); } finally { thinking = false; }
 }
 function sayLage(cp, mate) { // cp aus Sicht von Weiß; beide lesen dasselbe
@@ -796,6 +812,11 @@ async function wieStehts() {
   $('brunoD').close(); if (thinking || over()) return; thinking = true;
   try { const r = await judge(G.fen()); send({ t: 'lage', cp: r.cp, mate: r.mate }); sayLage(r.cp, r.mate); } catch (e) { console.warn(e); } finally { thinking = false; }
 }
+// Bruno fragt von selbst, wenn man eine Weile überlegt: einmal pro Zug, nur auf dem eigenen Gerät
+setInterval(() => {
+  if (!canMove() || offered === S.v || Date.now() - turnAt < 20000 || !tipFree() || hint || sel || drag) return;
+  offered = S.v; say(['Tipp?', 'Möchtest du einen Tipp?', 'Soll ich mal schauen?', 'Kleiner Tipp gefällig?'][S.v % 4], 'wave', { label: 'Tipp', ms: 20000, run: rat }); tipOpen = true;
+}, 2000);
 $('rat').onclick = $('rat2').onclick = rat; $('wie').onclick = wieStehts;
 $('mal').onclick = () => { $('brunoD').close(); if (!walking && !dancing) giveTip('paint', newColors()); };
 $('nice').onclick = () => { $('brunoD').close(); giveTip('nice', other(seat)); };

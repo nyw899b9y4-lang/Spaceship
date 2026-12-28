@@ -37,7 +37,7 @@ main{display:grid;gap:8px 10px;justify-content:center}
 #ranks,#files{display:grid;font-size:13px;color:var(--soft);place-items:center}
 #ranks{grid-template-rows:repeat(8,1fr);justify-items:start}
 #files{grid-column:2;grid-template-columns:repeat(8,1fr)}
-#board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#board{position:relative;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .sq{position:relative;background:var(--light);border-radius:0;padding:0;min-height:0;display:block}
 .sq.d{background:var(--dark)}
 .sq.last{box-shadow:inset 0 0 0 100px #ffd16680}
@@ -101,8 +101,10 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 #radio[aria-pressed=true] .slash{display:none}
 @keyframes wv{50%{opacity:.25}}
 #sayD{display:block;margin-top:4px;font-size:13px;font-weight:500;color:#7a3b50}
-#sayB{display:block;width:100%;min-height:44px;margin-top:6px;padding:4px 8px;background:#5a1230;color:var(--ink);font-size:14px;pointer-events:auto}
+#sayB,#sayC{display:block;width:100%;min-height:44px;margin-top:6px;padding:4px 8px;background:#5a1230;color:var(--ink);font-size:14px;pointer-events:auto}
 #bruno{grid-template-columns:1fr 1fr}#brunoD{width:min(400px,92vw)}#bruno #nice{grid-column:1/-1}#bruno button{background:var(--bg);padding-inline:6px;font-size:15px}
+#sayC{background:none;color:#5a1230;min-height:36px;margin-top:2px}
+#pfeil{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}#strich{fill:none;stroke:#14a89c;stroke-width:1.7;stroke-linecap:round;opacity:.92}#spitze path{fill:#14a89c}
 #stations button{background:var(--bg);padding-inline:4px}#stations button[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
 #chan{display:none;width:104px;min-height:32px;padding:2px 6px;font-size:13px;line-height:1.15}
 #vol{display:none;width:104px;height:28px;margin:0;accent-color:var(--hot)}
@@ -135,7 +137,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  #net{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
  #bar #turn{overflow-wrap:anywhere;line-height:1.1}
  #taken{flex:none;max-width:84px;min-height:0}#taken svg{width:17px;height:17px;margin-right:-6px}#taken:not(:empty){padding:3px 9px 3px 3px}
- #say{line-height:1.25}
+ #say{line-height:1.25}#say:has(#sayC:not([hidden])){display:grid;grid-template-columns:1fr 1fr;column-gap:6px}#say:has(#sayC:not([hidden])) :is(#sayT,#sayD){grid-column:1/-1}#say #sayC{margin-top:6px;min-height:44px;border:2px solid #5a1230}
  main:has(#say:not([hidden])) :is(#bar,#radio){visibility:hidden}
  #bar #turn{font-size:17px}
 }
@@ -209,7 +211,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
   <button id="chan" aria-label="Sender wechseln"></button>
   <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio">
   <button id="okta" aria-label="Bruno, das Faultier: Witz erzählen"><canvas id="oktaC"></canvas></button>
-  <div id="say" role="status" hidden><span id="sayT"></span><small id="sayD" hidden></small><button id="sayB" hidden></button></div>
+  <div id="say" role="status" hidden><span id="sayT"></span><small id="sayD" hidden></small><button id="sayB" hidden></button><button id="sayC" hidden></button></div>
  </div>
  <div id="bar"><div><p id="turn" aria-live="polite"></p><p id="net"></p></div><div id="taken" aria-label="Geschlagene Figuren"></div></div>
  <div id="btns"><button id="mic">Mikro an</button><button id="undo">Zug zurück</button><button id="chatBtn" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M4 2h16a2 2 0 012 2v10a2 2 0 01-2 2h-9l-5 4v-4H4a2 2 0 01-2-2V4a2 2 0 012-2z"/></svg>Chat<b id="unread" hidden></b></button><button id="menu">Mehr</button></div>
@@ -234,6 +236,6 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=29"></script>
+<script type="module" src="schach.js?v=30"></script>
 </body>
 </html>
