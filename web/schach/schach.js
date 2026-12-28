@@ -556,6 +556,7 @@ function say(text, act, btn) { // btn: { label, run } für Vorschläge
   if (oktaMode === 'aus' || !seated || document.hidden) return;
   hush(); const [main, sub = ''] = text.split(' || '); $('sayT').textContent = main; $('sayD').textContent = sub; $('sayD').hidden = !sub; $('say').hidden = false;
   $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); btn.run(); }; }
+  $('say').style.transform = ''; const top = $('say').getBoundingClientRect().top; if (top < 6) $('say').style.transform = `translateY(${6 - top}px)`; // kleine Handys: nie oben hinaus
   const ms = Math.max(btn ? 13000 : 4500, text.length * 105);
   okta?.play(act); okta?.talk(Math.max(3600, text.length * 76)); sayTimer = setTimeout(hush, ms + 600);
 }
