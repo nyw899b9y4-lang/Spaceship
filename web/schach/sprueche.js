@@ -74,6 +74,13 @@ export const TIPS = {
   on: ['Ganz schön still hier. Schalte mal das Jazzradio an.', 'Mit etwas Jazz denkt es sich leichter. Soll ich?'],
   swap: ['Ich drehe mal am Radio. Jetzt kommt {s}.', 'Zeit für etwas anderes. Ich schalte um auf {s}.'],
   cam: ['Ich würde euch gern sehen. Magst du deine Kamera einschalten?'],
+  paint: [
+    'Mütze auf, Pinsel raus. Heute bin ich Künstler. Stillhalten, Majestäten!',
+    'Bruno Faultier, Maler. Meine Werke brauchen Zeit. Diese hier nur kurz.',
+    'Die Könige sehen blass aus. Da muss Farbe ran.',
+    'Kunst kommt von Können. Bei mir kommt sie von Kleckern.',
+    '¡Silencio, por favor! El artista trabaja. || Ruhe bitte! Der Künstler arbeitet.',
+  ],
   dance: [
     'Achtung, Orchester! Erst die Schwarzen, dann die Weißen. Und bitte!',
     'Alle Figuren auf die Tanzfläche. Ich dirigiere, ihr wippt.',
@@ -144,4 +151,13 @@ export const TIPS = {
     '{a}, du sitzt wie ein Springer. Ein Turm wäre besser. Schön gerade.',
   ],
   chat: ['Ihr seid so leise. Schreib doch mal etwas Nettes in den Chat.'],
+};
+// Brunos Kommentar zu jeder Farbwelt, {a} = wer gemalt wird
+export const ART = {
+  pop: ['{a} in Pop-Art. Knallig! Das hängt morgen im Museum, gleich neben dem Notausgang.', 'Rot, Orange, Gelb. {a} leuchtet jetzt sogar bei Stromausfall.'],
+  blau: ['Meine blaue Phase. {a} sieht darin herrlich nachdenklich aus.', '{a} in Blau. Wie das Meer, nur mit Krone.'],
+  gold: ['Ein Hauch Gold für {a}. Majestäten soll man nicht unter Wert malen.', '{a} glänzt. Ich habe nur ein bisschen nachgeholfen.'],
+  rosa: ['{a} im Abendrot. Ich nenne es: Rosa mit Aussicht.', 'Zartes Rosa für {a}. Sehr elegant. Der Fleck da war Absicht.'],
+  blatt: ['{a} in Blattgrün. Für mich das größte Kompliment, ich esse sowas.', 'Frisches Grün für {a}. Fast bekomme ich Hunger.'],
+  sepia: ['{a} wie auf einem alten Foto. Zeitlos. Wie mein Mittagsschlaf.', 'Sepia für {a}. Klassisch, würdevoll, und die andere Farbe war alle.'],
 };

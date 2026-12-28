@@ -1,8 +1,8 @@
 // Schach zu zweit – Züge, Bild und Ton laufen direkt zwischen zwei Geräten (WebRTC).
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
-import { Head, load as loadHeads } from './kopf.js?v=17';
-import { JOKES, LINES, TIPS } from './sprueche.js?v=23';
+import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
+import { JOKES, LINES, TIPS, ART } from './sprueche.js?v=24';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -116,6 +116,7 @@ function draw() {
     const hd = p?.type === 'k' && seated ? heads[p.color === mine() ? 'me' : 'you'] : null;
     const key = p ? p.type + p.color + (hd?.on ? (hd === heads.me ? 'M' : 'Y') : '') : '';
     if (c.dataset.p !== key) { c.dataset.p = key; if (hd?.on) c.replaceChildren(hd.canvas); else c.innerHTML = p ? piece(p.type, p.color) : ''; }
+    if (p?.type === 'k' && seated) { const st = STYLES[colors[colorOf('a') === p.color ? 'a' : 'b']]; if (hd) hd.style = st || null; c.style.setProperty('--farbe', st ? st.light : ''); c.dataset.farbe = st ? 1 : ''; } else c.dataset.farbe = '';
     c.setAttribute('aria-label', q + (p ? ` ${NAME[p.type]} ${p.color === 'w' ? 'weiß' : 'schwarz'}` : ''));
   });
   if (!seated) return;
@@ -201,7 +202,7 @@ function confirmBox(text, yes, no) {
     d.showModal();
   });
 }
-$('menu').onclick = () => { $('name2').value = me.name; $('nice').textContent = `Bruno, ein Kompliment für ${youName()}`; $('more').showModal(); };
+$('menu').onclick = () => { $('name2').value = me.name; $('nice').textContent = `Kompliment für ${youName()}`; $('more').showModal(); };
 $('name2').onchange = () => { const n = $('name2').value.trim(); if (!n) { $('name2').value = me.name; return; } me.name = $('name').value = n; store.set('name', n); status(); };
 $('close').onclick = () => $('more').close();
 for (const id of ['draw', 'resign', 'again', 'own']) $(id).addEventListener('click', () => $('more').close());
@@ -619,6 +620,7 @@ function showTip(k, i, x) {
   if (k === 'chat') return say(text, 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
   if (k === 'walk') return stroll(x, text);
   if (k === 'dance') return ball(text);
+  if (k === 'paint') return paint(text, String(x).split('-'), i);
   if (k === 'nice' && (x === 'a' || x === 'b')) {
     niceWho = other(x); fresh1.nice = fresh1.nice.filter(n => n !== i).concat(i); store.set('nett', fresh1.nice); // beide Geräte merken sich, was schon dran war
     return say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
@@ -634,6 +636,7 @@ function tip() {
   if (!music && min > 1 && now - (done.on || 0) > 12 * 60000) return giveTip('on');
   if (music && mayTurn && now - radioSince > 8 * 60000) { const ids = Object.keys(STATIONS); return giveTip('swap', ids[(ids.indexOf(station) + 1) % ids.length]); }
   if (music && now - radioSince > 25000 && now - (done.dance || 0) > 6 * 60000) return giveTip('dance');
+  if (min > 6 && now - (done.paint || 0) > 9 * 60000) return giveTip('paint', newColors());
   if (min > 4 && now - (done.walk || 0) > 7 * 60000 && !walking) { const q = walkTarget(); if (q) return giveTip('walk', q); }
   if (linked() && min > 3 && !done.cam && !(cam && you?.cam)) return giveTip('cam');
   if (linked() && min > 5 && !done.chat && !chat.length) return giveTip('chat');
@@ -659,34 +662,67 @@ async function ball(text) { // Tanz in Wellen: Schwarz, Weiß, Schwarz, Weiß, a
   } finally { delete b.dataset.tanz; if (okta) { okta.conduct = false; okta.play('nod'); } dancing = false; }
 }
 const nap = ms => new Promise(r => setTimeout(r, ms));
-async function stroll(q, text) {
-  const cell = cells.find(c => c.dataset.q === q), cv = $('oktaC'), btn = $('okta');
-  if (walking || dancing || !cell || !okta || btn.hidden) return;
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return say(text, 'wave');
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Ein Ausflug: aufstehen, zu Feldern laufen, dort etwas tun, zurück in den Sitzsack
+async function trip(work) {
+  const cv = $('oktaC'), btn = $('okta'); let at = 'none', here = { x: 0, y: 0 };
   walking = true;
+  const go = async (to, pos, dir) => {
+    const ms = Math.min(7000, Math.max(1500, Math.hypot(pos.x - here.x, pos.y - here.y) * 11));
+    okta.dir = dir; okta.gait = true;
+    const an = cv.animate([{ transform: at }, { transform: to }], { duration: ms, easing: 'linear', fill: 'forwards' });
+    await Promise.race([an.finished, nap(ms + 400)]); okta.gait = false; at = to; here = pos;
+  };
+  const visit = async cell => { // stellt sich neben das Feld; liefert die Seite, von der er kommt
+    const h = btn.getBoundingClientRect(), c = cell.getBoundingClientRect(), side = h.left + h.width / 2 + here.x < c.left + c.width / 2 ? -1 : 1;
+    const x = c.left + c.width / 2 + side * (c.width * .3 + h.width * .3) - (h.left + h.width / 2), y = c.bottom - 2 - (h.top + h.height * okta.footAt());
+    await go(`translate(${x}px,${y}px)`, { x, y }, x < here.x ? -1 : 1); okta.dir = -side; await nap(350); return side;
+  };
   try {
     btn.style.backgroundImage = `url(${okta.emptySeat()})`; btn.classList.add('away');
-    okta.step = 1; await nap(900);
-    const goal = () => {
-      const h = btn.getBoundingClientRect(), c = cell.getBoundingClientRect(), side = h.left + h.width / 2 < c.left ? -1 : 1; // von welcher Seite er kommt
-      return { side, x: c.left + c.width / 2 + side * (c.width * .3 + h.width * .3) - (h.left + h.width / 2), y: c.bottom - 2 - (h.top + h.height * okta.footAt()) };
-    };
-    const g = goal(), ms = Math.min(7000, Math.max(3000, Math.hypot(g.x, g.y) * 11)), to = `translate(${g.x}px,${g.y}px)`;
-    const go = async (a, b, dir) => { okta.dir = dir; okta.gait = true; const an = cv.animate([{ transform: a }, { transform: b }], { duration: ms, easing: 'linear', fill: 'forwards' }); await Promise.race([an.finished, nap(ms + 400)]); okta.gait = false; return an; };
-    const a1 = await go('none', to, -g.side);
-    await nap(350); okta.bump = true; await nap(420);
-    const pc = cell.firstElementChild, fall = -g.side * 90; // kippt von ihm weg
-    const an = pc?.animate([{ transform: 'rotate(0)' }, { transform: `rotate(${fall}deg)`, offset: .55 }, { transform: `rotate(${fall * .86}deg)`, offset: .75 }, { transform: `rotate(${fall}deg)` }], { duration: 650, easing: 'ease-in', fill: 'forwards' });
+    okta.step = 1; await nap(900); await work(visit);
+    await go('translate(0px,0px)', { x: 0, y: 0 }, here.x > 0 ? -1 : 1);
+  } catch (e) { console.warn(e); }
+  cv.getAnimations().forEach(x => x.cancel());
+  okta.dir = okta.step = 0; okta.gait = okta.bump = okta.conduct = okta.artist = false; btn.classList.remove('away'); btn.style.backgroundImage = ''; walking = false;
+}
+const cellOf = q => cells.find(c => c.dataset.q === q);
+async function stroll(q, text) {
+  const cell = cellOf(q);
+  if (walking || dancing || !cell || !okta || $('okta').hidden) return;
+  if (still()) return say(text, 'wave');
+  await trip(async visit => {
+    const side = await visit(cell); okta.bump = true; await nap(420);
+    const pc = cell.firstElementChild, fall = -side * 90; // kippt von ihm weg
     if (pc) { pc.style.transformOrigin = '50% 62%'; cell.style.zIndex = 3; }
+    const an = pc?.animate([{ transform: 'rotate(0)' }, { transform: `rotate(${fall}deg)`, offset: .55 }, { transform: `rotate(${fall * .86}deg)`, offset: .75 }, { transform: `rotate(${fall}deg)` }], { duration: 650, easing: 'ease-in', fill: 'forwards' });
     await nap(500); okta.bump = false; say(text, 'wow'); await nap(2600);
     okta.play('nod'); await nap(500);
     if (an) { an.reverse(); await nap(800); an.cancel(); }
-    cell.style.zIndex = '';
-    await nap(400);
-    const a2 = await go(to, 'none', g.side); a1.cancel(); a2.cancel();
-  } catch (e) { console.warn(e); cv.getAnimations().forEach(x => x.cancel()); cell.style.zIndex = ''; }
-  okta.dir = 0; okta.gait = okta.bump = false; okta.step = 0; btn.classList.remove('away'); btn.style.backgroundImage = ''; walking = false;
+    cell.style.zIndex = ''; await nap(400);
+  });
+  cell.style.zIndex = '';
 }
+// Bruno als Maler: jeder König bekommt eine eigene Farbwelt
+let colors = {};
+function newColors() { const l = Object.keys(STYLES).slice(1).filter(x => x !== colors.a && x !== colors.b), a = l.splice(pickI(l), 1)[0]; return a + '-' + l[pickI(l)]; }
+function setColor(st, name) { if (!Object.hasOwn(STYLES, name)) return; colors = { ...colors, [st]: name }; store.set('farben:' + room, colors); stillIn.fresh = true; draw(); }
+async function paint(text, names, n) {
+  if (walking || dancing || !okta || $('okta').hidden || !names.every(x => ART[x])) return;
+  const note = (st, name) => ART[name][n % ART[name].length].replaceAll('{a}', () => nameOf(st));
+  if (still()) { setColor('a', names[0]); setColor('b', names[1]); return say(text, ''); }
+  say(text, '');
+  await trip(async visit => {
+    okta.artist = true;
+    for (const [j, st] of ['a', 'b'].entries()) {
+      const name = names[j], cell = cells.find(c => c.dataset.p?.startsWith('k' + colorOf(st))); if (!cell) continue;
+      okta.tip.color.set(STYLES[name].strong); await visit(cell);
+      okta.conduct = true; const dots = document.createElement('i'); dots.className = 'klecks'; dots.style.setProperty('--k', STYLES[name].strong); dots.style.setProperty('--l', STYLES[name].light); cell.append(dots);
+      await nap(2200); setColor(st, name); okta.conduct = false; say(note(st, name), ''); await nap(700); dots.remove(); await nap(3400);
+    }
+  });
+}
+$('mal').onclick = () => { $('more').close(); if (!walking && !dancing) giveTip('paint', newColors()); };
 $('nice').onclick = () => { $('more').close(); giveTip('nice', other(seat)); };
 $('ball').onclick = () => { $('more').close(); if (dancing || walking) return; if (!tune) radioOn(station); giveTip('dance'); };
 $('stroll').onclick = () => { $('more').close(); const q = walkTarget(); if (q && !walking && !dancing) giveTip('walk', q); };
@@ -703,7 +739,7 @@ function posture(h, v) {
 setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=23'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=24'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
@@ -800,7 +836,7 @@ $('reload').onclick = () => location.reload();
 function enter() {
   me.name = $('name').value.trim(); store.set('name', me.name);
   const r = valid(store.get('p:' + room)); if (r) { S = r.s; G = r.g; }
-  store.set('in:' + room + seat, 1); seated = true;
+  store.set('in:' + room + seat, 1); seated = true; colors = store.get('farben:' + room) || {};
   const c = store.get('c:' + room); chat = Array.isArray(c) ? c : []; chatDraw();
   document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
   openPeer(); draw(); drawCams(); visible(); wakeOkta(); relayOpen();

@@ -49,6 +49,9 @@ main{display:grid;gap:8px 10px;justify-content:center}
 .sq svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
 @keyframes tanz{0%,100%{transform:rotate(-9deg)}25%{transform:translateY(-9%) scale(1,1.05)}50%{transform:rotate(9deg)}75%{transform:translateY(-9%) scale(1,1.05)}}
 #board[data-tanz*=b] .sq[data-c=b]>*,#board[data-tanz*=w] .sq[data-c=w]>*{transform-origin:50% 90%;animation:tanz 1.2s ease-in-out infinite;animation-delay:var(--d)}
+.sq[data-farbe="1"] .pc.w{fill:var(--farbe)}.sq[data-farbe="1"] .pc.b{stroke:var(--farbe);stroke-width:2.2}
+.klecks{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 28% 34%,var(--k) 0 9%,transparent 10%),radial-gradient(circle at 68% 26%,var(--l) 0 7%,transparent 8%),radial-gradient(circle at 56% 62%,var(--k) 0 11%,transparent 12%),radial-gradient(circle at 30% 74%,var(--l) 0 8%,transparent 9%),radial-gradient(circle at 78% 70%,var(--k) 0 6%,transparent 7%);animation:klecks .55s steps(3) infinite alternate}
+@keyframes klecks{0%{transform:scale(.6) rotate(0)}100%{transform:scale(1.05) rotate(50deg)}}
 .pc{stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .pc.w{fill:#fffaf6;stroke:#3a0f1e}.pc.b{fill:#33101c;stroke:#ffe9df;stroke-width:1.3}
 #ghost{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-60%)}
@@ -93,6 +96,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 @keyframes wv{50%{opacity:.25}}
 #sayD{display:block;margin-top:4px;font-size:13px;font-weight:500;color:#7a3b50}
 #sayB{display:block;width:100%;min-height:44px;margin-top:6px;padding:4px 8px;background:#5a1230;color:var(--ink);font-size:14px;pointer-events:auto}
+#bruno{grid-template-columns:1fr 1fr}#bruno button{background:var(--bg);padding-inline:6px;font-size:15px}
 #stations button{background:var(--bg);padding-inline:4px}#stations button[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
 #chan{display:none;width:104px;min-height:32px;padding:2px 6px;font-size:13px;line-height:1.15}
 #vol{display:none;width:104px;height:28px;margin:0;accent-color:var(--hot)}
@@ -205,7 +209,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
  <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
 </div>
-<dialog id="more"><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div><fieldset id="stations"><legend>Radiosender</legend></fieldset><div class="row" style="margin:0"><button id="kings"></button><button id="oktaMode"></button><button id="nice"></button><button id="ball">Figuren tanzen lassen</button><button id="stroll">Bruno läuft los</button><button id="own">Mit anderem Gerät weiterspielen</button></div>
+<dialog id="more"><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div><fieldset id="stations"><legend>Radiosender</legend></fieldset><div class="row" style="margin:0"><button id="kings"></button><button id="oktaMode"></button><button id="own">Mit anderem Gerät weiterspielen</button></div><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button></fieldset>
  <div id="movesAll" aria-label="Alle Züge"></div>
  <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Daran merkt Bruno auch, ob du krumm sitzt. Das Radio (Radio Swiss) hörst nur du.</p>
  <button class="main" id="close">Zurück zum Brett</button></dialog>
@@ -215,6 +219,6 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=23"></script>
+<script type="module" src="schach.js?v=24"></script>
 </body>
 </html>

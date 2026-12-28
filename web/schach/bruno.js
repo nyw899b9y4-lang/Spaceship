@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class Bruno {
   constructor(canvas) {
-    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0 }; this.conduct = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
+    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0 }; this.conduct = false; this.artist = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const s = this.s = new T.Scene(), c = this.c = new T.PerspectiveCamera(28, 1, .1, 50);
@@ -67,7 +67,8 @@ export class Bruno {
       return { sh, el, h, up };
     });
     // Taktstock in der rechten Pfote
-    const rod = this.rod = grp(this.arms[1].h, 0, -.12, .06); add(rod, new T.CylinderGeometry(.018, .035, .62, 10), light, 0, -.3, 0); add(rod, ball, gold, 0, 0, 0, .06); rod.visible = false;
+    const rod = this.rod = grp(this.arms[1].h, 0, -.12, .06); add(rod, new T.CylinderGeometry(.018, .035, .62, 10), light, 0, -.3, 0); add(rod, ball, gold, 0, 0, 0, .06); this.tip = mat(0xe36bae, .4); add(rod, ball, this.tip, 0, -.66, 0, .075, .13, .075).visible = false; rod.visible = false;
+    const cap = this.cap = grp(head, .1, 1.1, .02); cap.rotation.z = -.2; add(cap, ball, mat(0xb8324a, .8), .06, .06, 0, .78, .2, .7); add(cap, ball, mat(0xb8324a, .8), .06, .28, 0, .05, .1, .05); cap.visible = false;
     // Tasse mit Dampf, folgt der rechten Pfote
     const cup = this.cup = grp(root, 0, 0, 0);
     add(cup, new T.CylinderGeometry(.24, .19, .36, 28), cupM); add(cup, new T.CylinderGeometry(.205, .205, .02, 28), tea, 0, .175);
@@ -120,7 +121,7 @@ export class Bruno {
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
     // Aufstehen und watscheln
-    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step; this.rod.visible = v.con > .3; if (v.con > .3) this.cup.visible = false;
+    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step; this.rod.visible = v.con > .3 || this.artist; this.rod.children[2].visible = this.cap.visible = this.artist; if (v.con > .3) this.cup.visible = false;
     const u = v.up, st = this.gait ? Math.sin(t * 6.5) : 0;
     this.legs.forEach((o, i) => { const k = i ? 1 : -1; o.position.set(k * lerp(.72, .42, u), lerp(-1.34, -1.05, u), lerp(.7, .42, u)); o.rotation.set(lerp(1.42, Math.PI + k * st * .5, u), 0, -k * lerp(.34, .04, u)); });
     this.turn = lerp(this.turn ?? .12, this.dir ? this.dir * .95 : .12, .14);

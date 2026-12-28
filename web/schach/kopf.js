@@ -23,11 +23,23 @@ const blur = (a, r) => { // Mittelwert-Weichzeichner, zwei Durchgänge
   return o;
 };
 
+// Farbwelten von dunkel nach hell; mix = wie stark sie das Kamerabild überdecken
+const pal = (mix, ...c) => ({ mix, c: c.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), light: c[3], strong: c[2] });
+export const STYLES = {
+  comic: null,
+  pop: pal(.92, '#2a0a15', '#d81e5b', '#ff8c42', '#ffe45e', '#fffbe8'),
+  blau: pal(.9, '#0b1d3a', '#1f4e8c', '#4f8fc9', '#a9d3ee', '#f3faff'),
+  gold: pal(.88, '#2b1608', '#7a4410', '#c98a1b', '#f3c84b', '#fff6cf'),
+  rosa: pal(.9, '#23143a', '#6b3fa0', '#e36bae', '#ffc2d9', '#fff3f6'),
+  blatt: pal(.86, '#10241b', '#1f6f50', '#58b368', '#c9e265', '#fbffe6'),
+  sepia: pal(.94, '#1c1512', '#5b4636', '#a98f74', '#e3d3ba', '#fffaf0'),
+};
+
 export class Head {
   constructor() {
     // eigene Flächen je Kopf, damit sich die beiden Gesichter nie vermischen
     this.c = { full: mk(320, 240), zoom: mk(256), crop: mk(N), head: mk(N), sil: [mk(N), mk(N)] };
-    this.canvas = mk(OUT); this.on = false; this.reset(); }
+    this.canvas = mk(OUT); this.style = null; this.on = false; this.reset(); }
   reset() { this.box = null; this.seen = 0; this.tone = null; this.mask = null; this.on = false; }
 
   // true, wenn ein Kopf gezeichnet wurde
@@ -82,7 +94,7 @@ export class Head {
     if (this.tone) { lo = this.tone[0] * .85 + lo * .15; hi = this.tone[1] * .85 + hi * .15; }
     this.tone = [lo, hi];
     // Kuwahara: glatte Farbflächen mit klaren Kanten
-    const R = 3, out = new Float32Array(n * 3), cl = v => (v < 0 ? 0 : v >= N ? N - 1 : v);
+    const R = 5, out = new Float32Array(n * 3), cl = v => (v < 0 ? 0 : v >= N ? N - 1 : v);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = y * N + x; if (A[i] < .1) continue;
       let bv = 1e9, br = 0, bg = 0, bb = 0;
@@ -94,13 +106,15 @@ export class Head {
       out[i * 3] = br; out[i * 3 + 1] = bg; out[i * 3 + 2] = bb;
     }
     // Tuschelinien aus dem Unterschied zweier Weichzeichnungen
-    const G1 = blur(L, 1), G2 = blur(blur(L, 3), 2), S = hi - lo, steps = 5;
+    const G1 = blur(blur(L, 1), 1), G2 = blur(blur(L, 4), 3), S = hi - lo, steps = 4, st = this.style;
+    for (let c = 0; c < 3; c++) { const ch = new Float32Array(n); for (let i = 0; i < n; i++) ch[i] = out[i * 3 + c]; const sm = blur(ch, 2); for (let i = 0; i < n; i++) if (A[i] > .6) out[i * 3 + c] = sm[i]; } // größere, ruhigere Flächen
     for (let i = 0; i < n; i++) {
       const r = out[i * 3], g = out[i * 3 + 1], b = out[i * 3 + 2], l = Math.max(1, .3 * r + .59 * g + .11 * b);
-      const t = Math.min(1, Math.max(0, (l - lo) / S)) ** .85 * steps, fl = Math.floor(t), e = Math.min(1, Math.max(0, (t - fl - .5) * 5 + .5));
-      const q = 34 + (fl + e) / steps * 214, sat = 1.45, line = Math.min(1, Math.max(0, ((G2[i] - G1[i]) / S - .055) * 14));
+      const t = Math.min(1, Math.max(0, (l - lo) / S)) ** .85 * steps, fl = Math.floor(t), e = Math.min(1, Math.max(0, (t - fl - .5) * 9 + .5));
+      const q = 34 + (fl + e) / steps * 214, sat = 1.6, line = Math.min(1, Math.max(0, ((G2[i] - G1[i]) / S - .05) * 16));
       const ink = [42, 10, 21];
-      for (let c = 0; c < 3; c++) { const v = Math.min(255, Math.max(0, q + (out[i * 3 + c] - l) * sat * Math.min(1.6, q / l))); d[i * 4 + c] = v * (1 - line) + ink[c] * line; }
+      for (let c = 0; c < 3; c++) { let v = Math.min(255, Math.max(0, q + (out[i * 3 + c] - l) * sat * Math.min(1.6, q / l)));
+        if (st) { const w = Math.min(3.999, (fl + e) / steps * 4), j = w | 0; v += (st.c[j][c] + (st.c[j + 1][c] - st.c[j][c]) * (w - j) - v) * st.mix; } d[i * 4 + c] = v * (1 - line) + ink[c] * line; }
       d[i * 4 + 3] = 255 * Math.min(1, Math.max(0, (A[i] - .42) * 7));
     }
     ctx(this.c.head).putImageData(img, 0, 0);
