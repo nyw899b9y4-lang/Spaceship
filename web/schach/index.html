@@ -133,6 +133,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 #msgs{flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px}
 #msgs p{max-width:85%;align-self:flex-start;background:var(--bg);border-radius:12px;padding:5px 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
 #msgs p.me{align-self:flex-end;background:var(--light);color:#3a0f1e}#msgs p:first-child{margin-top:auto}
+#msgs p.frage{align-self:center;max-width:94%;background:none;border:2px solid var(--hot);color:var(--ink);text-align:center;font-weight:600}
 #msgs p.wait{opacity:.6}#msgs p.none{align-self:center;background:none;color:var(--soft);text-align:center}
 #chatF{display:flex;gap:6px}#chatF input{flex:1;min-height:44px}
 #peek{text-align:left;width:100%;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;background:var(--lift)}
@@ -244,12 +245,12 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Daran merkt Bruno auch, ob du krumm sitzt. Das Radio (Radio Swiss) hörst nur du.</p>
  <button class="main" id="close">Zurück zum Brett</button></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
-<dialog id="brunoD"><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="rat2">mir einen Tipp geben</button><button type="button" id="wie">sagen, wer vorn liegt</button><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button><button type="button" id="date">Bruna treffen</button></fieldset><fieldset id="welten" style="margin-top:12px"><legend>Zauberer Bruno beamt uns nach</legend></fieldset><div class="row"><button id="oktaMode"></button><button class="main" id="brunoX">Zurück zum Brett</button></div></dialog>
+<dialog id="brunoD"><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="rat2">mir einen Tipp geben</button><button type="button" id="wie">sagen, wer vorn liegt</button><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button><button type="button" id="date">Bruna treffen</button></fieldset><fieldset id="welten" style="margin-top:12px"><legend>Zauberer Bruno beamt uns nach</legend></fieldset><div class="row"><button id="karten"></button><button id="oktaMode"></button><button class="main" id="brunoX">Zurück zum Brett</button></div></dialog>
 <dialog id="phone"><h2>Auf anderem Gerät weiterspielen</h2><p style="margin-top:6px">Scanne den Code mit der Kamera von iPhone oder iPad. Du behältst deinen Platz, die Partie geht dort weiter.</p><div id="qr"></div><div class="row"><button class="main" id="gone">Bin drüben, hier beenden</button><button id="ownCopy">Link kopieren</button><button id="stay">Abbrechen</button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=32"></script>
+<script type="module" src="schach.js?v=33"></script>
 </body>
 </html>

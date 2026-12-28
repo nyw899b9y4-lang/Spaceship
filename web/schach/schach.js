@@ -4,6 +4,7 @@ import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
 import { advise, judge } from './rat.js?v=30';
 import { PIECE, SCENE, WORLDS } from './welten.js?v=32';
+import { FRAGEN, stufe } from './fragen.js?v=33';
 import { JOKES, LINES, TIPS, ART, ARRIVE } from './sprueche.js?v=32';
 
 const $ = id => document.getElementById(id);
@@ -411,8 +412,8 @@ const chatOpen = () => !$('chat').hidden;
 function chatSave() { chat = chat.slice(-200); store.set('c:' + room, chat); }
 function chatDraw() {
   $('msgs').replaceChildren(...(chat.length ? chat.map(m => {
-    const p = document.createElement('p'); p.textContent = m.x;
-    p.className = m.by === seat ? 'me' + (m.ok ? '' : ' wait') : '';
+    const p = document.createElement('p'); p.textContent = m.by === 'frage' ? m.x.replace(' || ', '\n') : m.x;
+    p.className = m.by === 'frage' ? 'frage' : m.by === seat ? 'me' + (m.ok ? '' : ' wait') : '';
     if (m.by === seat && !m.ok) p.title = 'Wird zugestellt, sobald ihr verbunden seid';
     return p;
   }) : [Object.assign(document.createElement('p'), { className: 'none', textContent: 'Noch keine Nachrichten' })]));
@@ -593,6 +594,7 @@ function line(kind, by, act) {
 }
 function comment(old) {
   if (!seated) return;
+  if (S.n === old.n && S.m.length === old.m.length + 1) askCard();
   if (S.n !== old.n) return line('start', seat, 'toast');
   if (S.end && !old.end) return S.end.why === 'draw' ? line('draw', seat, 'nod') : line('resign', seat, 'doze');
   if (S.m.length < old.m.length) return line('undo', seat, 'toast');
@@ -610,6 +612,26 @@ function comment(old) {
   if (big || (x.captured && (S.m.length + S.n) % 2)) return line(x.captured, by, x.captured === 'q' ? 'wow' : 'nod');
   if (x.flags.includes('k') || x.flags.includes('q')) return line('castle', by, 'nod');
   if ((S.m.length + S.n) % 4 === 0) return weak ? line('under', weak, 'wave') : line(S.m.length % 24 === 0 ? 'even' : 'quiet', by, 'nod');
+}
+// Fragekarten: aus Spielstand und Partie-Link berechnet, darum bekommen beide dieselbe
+let cards = store.get('karten') !== false, cardT = 0;
+const cardsUi = () => { $('karten').textContent = cards ? 'Fragekarten: an' : 'Fragekarten: aus'; };
+$('karten').onclick = () => { cards = !cards; store.set('karten', cards); cardsUi(); if (!cards) clearTimeout(cardT); };
+cardsUi();
+function askCard() {
+  if (!cards) return;
+  const hist = G.history({ verbose: true }), x = hist.at(-1); if (!x?.captured || G.isGameOver()) return;
+  const lv = stufe(x.captured), deck = FRAGEN[lv], nr = hist.filter(y => y.captured && stufe(y.captured) === lv).length - 1;
+  const text = deck[(nr + S.n * 5 + [...room].reduce((v, c) => v + c.charCodeAt(0), 0)) % deck.length], id = `f${S.n}-${S.m.length}`;
+  if (chat.some(m => m.id === id && m.x === text)) return; // nach „Zug zurück“ nicht noch einmal
+  chat = chat.filter(m => m.id !== id).concat({ id, x: text, by: 'frage', at: Date.now(), ok: true }); chatSave(); chatDraw();
+  clearTimeout(cardT); let tries = 0;
+  const show = () => { // nach Brunos Kommentar, nicht mitten in einer Vorstellung
+    if (!cards || tries++ > 20) return;
+    if (walking || dancing || beaming || thinking || tipOpen || document.querySelector('dialog[open]')) { cardT = setTimeout(show, 3000); return; }
+    say('Für euch beide: ' + text, 'nod', { label: 'Antworten', ms: 45000, run: () => chatToggle(true), alt: { label: 'Weglegen', run() {} } });
+  };
+  cardT = setTimeout(show, 5500);
 }
 // Jeder Witz kommt nur einmal, bis alle dran waren. Beide Geräte merken sich dieselben. Jeder vierte ist spanisch.
 let told = (store.get('witze') || []).filter(i => JOKES[i]);
