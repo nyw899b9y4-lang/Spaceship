@@ -180,5 +180,6 @@ export const ART = {
 export const ARRIVE = {
   klassik: ['Willkommen zu Hause. Hier kenne ich jeden Sessel.'],
   antike: ['Willkommen in der Antike. Römer gegen Wüstenreiter. Der Springer hat jetzt einen Höcker.', 'Salve! Die Straßen führen alle nach Rom. Ich bleibe trotzdem sitzen.'],
+  weltraum: ['Willkommen im Weltraum. Endlich schwerelos. Ich habe mich schon immer so gefühlt.', 'Houston, wir haben ein Problem: Der Tee schwebt.', 'Weltraum! Hier dauert ein Tag auf manchen Planeten Monate. Mein Tempo.'],
   zauber: ['Willkommen im Zauberland. Die Pferde haben hier Hörner. Nicht anfassen.', 'Zauberland! Ein Ort, an dem sogar ich ausgeschlafen aussehe.'],
 };

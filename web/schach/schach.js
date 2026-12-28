@@ -3,8 +3,8 @@
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
 import { advise, judge } from './rat.js?v=30';
-import { PIECE, SCENE, WORLDS } from './welten.js?v=31';
-import { JOKES, LINES, TIPS, ART, ARRIVE } from './sprueche.js?v=31';
+import { PIECE, SCENE, WORLDS } from './welten.js?v=32';
+import { JOKES, LINES, TIPS, ART, ARRIVE } from './sprueche.js?v=32';
 
 const $ = id => document.getElementById(id);
 const store = {
