@@ -75,7 +75,7 @@ export class Bruno {
   talk(ms) { this.talkUntil = performance.now() + ms; }
   hush() { this.talkUntil = 0; }
   run(on) { if (on === this.on) return; this.on = on; if (on) { this.last = 0; requestAnimationFrame(this.frame); } }
-  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.c.aspect = w / h; this.c.position.z = 8.8 * Math.max(1, .95 / (w / h)); this.c.lookAt(.06, .04, 0); this.c.updateProjectionMatrix(); }
+  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.c.aspect = w / h; this.c.position.z = 9.2 * Math.max(1, .95 / (w / h)); this.c.lookAt(.06, .04, 0); this.c.updateProjectionMatrix(); }
 
   frame(now) {
     if (!this.on) return;
@@ -107,7 +107,7 @@ export class Bruno {
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
     const [l, r] = this.arms, w = v.wave, q = v.sip, mid = Math.sin(Math.PI * Math.min(1, Math.max(0, w))); // unterwegs nach vorn statt zur Seite
-    l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * .5); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 1.5, 0, lerp(.3, -2.45 + Math.sin(t * 3.4) * .2, w));
+    l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * 1.1); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 2, 0, lerp(.3, -2.45 + Math.sin(t * 3.4) * .2, w));
     r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q) + fat * .14); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));
     this.root.updateMatrixWorld(true); r.h.getWorldPosition(this.p); this.root.worldToLocal(this.p);
     this.cup.position.set(this.p.x - .16, this.p.y + .12, this.p.z + .16); this.cup.rotation.set(-q * .5, 0, 0);
