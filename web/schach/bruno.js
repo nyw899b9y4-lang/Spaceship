@@ -19,22 +19,28 @@ export class Bruno {
     const ball = new T.SphereGeometry(1, 36, 26);
     const add = (p, g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
     const grp = (p, x, y, z) => { const o = new T.Group(); o.position.set(x, y, z); p.add(o); return o; };
-    const root = this.root = grp(s, 0, 0, 0); root.rotation.y = .28;
+    const root = this.root = grp(s, 0, 0, 0); root.rotation.y = .12;
     // Sitzsack
-    add(root, ball, bag, 0, -1.05, -.15, 1.62, .82, 1.45); add(root, ball, bag2, 0, -.2, -.85, 1.32, 1.25, .78);
+    add(root, ball, bag, 0, -1.22, -.1, 1.62, .66, 1.2); add(root, ball, bag2, 0, -.2, -.85, 1.32, 1.25, .78);
     // Körper, zurückgelehnt
-    const body = this.body = grp(root, 0, -.5, .1); body.rotation.x = -.3;
-    add(body, ball, fur, 0, 0, 0, .86, .92, .72); add(body, ball, light, 0, -.03, .3, .6, .7, .5);
+    const body = this.body = grp(root, 0, -.36, .5); body.rotation.x = -.16;
+    add(body, ball, fur, 0, 0, 0, .98, .98, .74); add(body, ball, light, 0, -.02, .26, .82, .84, .58);
+    // Aufschrift auf dem Bauch, folgt der Wölbung
+    const tc = document.createElement('canvas'); tc.width = tc.height = 384; const g = tc.getContext('2d');
+    g.fillStyle = '#5a1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 138px "Arial Rounded MT Bold","Avenir Next",Arial,sans-serif';
+    ['click', 'for', 'joke'].forEach((w, i) => g.fillText(w, 192, 72 + i * 118, 376));
+    const tx = new T.CanvasTexture(tc); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
+    add(body, new T.SphereGeometry(1, 32, 24, Math.PI / 2 - .86, 1.72, Math.PI / 2 - .74, 1.36), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), 0, -.02, .26, .83, .85, .59);
     // Beine: ausgestreckt, ein Fuß wippt
     this.feet = [-1, 1].map(k => {
-      const l = grp(root, k * .5, -1.02, .5); l.rotation.set(1.32, 0, -k * .22);
+      const l = grp(root, k * .72, -1.34, .7); l.rotation.set(1.42, 0, -k * .34);
       add(l, new T.CapsuleGeometry(.25, .62, 6, 18), fur, 0, .35, 0);
       const f = grp(l, 0, .82, 0); add(f, ball, deep, 0, .06, -.06, .27, .2, .33);
       for (const j of [-1, 0, 1]) { const w = add(f, new T.ConeGeometry(.06, .26, 12), claw, j * .14, .1, -.38); w.rotation.x = -1.5; }
       return f;
     });
     // Kopf
-    const head = this.head = grp(root, 0, .5, .12);
+    const head = this.head = grp(root, 0, .5, .3);
     add(head, ball, fur, 0, .38, 0, .86, .76, .74);
     add(head, ball, light, 0, .3, .3, .68, .54, .5);
     for (let i = 0; i < 5; i++) { const h = add(head, new T.ConeGeometry(.1, .34, 10), deep, (i - 2) * .11, 1.12 - Math.abs(i - 2) * .03, .12); h.rotation.set(.35, 0, -(i - 2) * .28 - .2); }
@@ -52,7 +58,7 @@ export class Bruno {
     for (const k of [-1, 1]) { const u = add(head, new T.CylinderGeometry(.25, .25, .17, 28), gold, k * .88, .36, 0); u.rotation.z = Math.PI / 2; const v = add(head, new T.CylinderGeometry(.27, .27, .1, 28), dark, k * .8, .36, 0); v.rotation.z = Math.PI / 2; }
     // Arme: Schulter, Ellbogen, Pfote
     this.arms = [-1, 1].map(k => {
-      const sh = grp(root, k * .74, .02, .1), up = add(sh, new T.CapsuleGeometry(.19, .5, 6, 16), fur, 0, -.32, 0), el = grp(sh, 0, -.66, 0);
+      const sh = grp(root, k * .92, .1, .3), up = add(sh, new T.CapsuleGeometry(.19, .5, 6, 16), fur, 0, -.32, 0), el = grp(sh, 0, -.66, 0);
       add(el, new T.CapsuleGeometry(.175, .5, 6, 16), fur, 0, -.3, 0); const h = grp(el, 0, -.68, 0); add(h, ball, deep, 0, 0, 0, .19, .18, .18);
       for (const j of [-1, 0, 1]) { const w = add(h, new T.ConeGeometry(.045, .26, 10), claw, j * .1, -.22, .03); w.rotation.x = Math.PI; }
       return { sh, el, h, up };
@@ -68,7 +74,7 @@ export class Bruno {
   talk(ms) { this.talkUntil = performance.now() + ms; }
   hush() { this.talkUntil = 0; }
   run(on) { if (on === this.on) return; this.on = on; if (on) { this.last = 0; requestAnimationFrame(this.frame); } }
-  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.c.aspect = w / h; this.c.position.z = 7.6 * Math.max(1, .98 / (w / h)); this.c.lookAt(0, 0, 0); this.c.updateProjectionMatrix(); }
+  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.c.aspect = w / h; this.c.position.z = 7.9 * Math.max(1, .93 / (w / h)); this.c.lookAt(.06, .04, 0); this.c.updateProjectionMatrix(); }
 
   frame(now) {
     if (!this.on) return;
@@ -89,15 +95,15 @@ export class Bruno {
     const say = now < this.talkUntil ? Math.max(0, Math.sin(t * 9) * .6 + Math.sin(t * 5.3) * .4) : 0; ease('mouth', act === 'wow' ? .8 : say, .4);
     const breath = Math.sin(t * 1.15), beat = this.dancing ? Math.sin(t * Math.PI * 1.7) : 0;
     this.body.scale.set(1 + breath * .012, 1 + breath * .016, 1 + breath * .025);
-    this.head.position.y = .5 + breath * .018;
+    this.head.position.y = .62 + breath * .018;
     this.head.rotation.set(-.08 + v.nod + v.tilt * .5 + Math.abs(beat) * .05 - v.sip * .06, Math.sin(t * .33) * .16, Math.sin(t * .45) * .05 + v.tilt + beat * .05);
     const blink = t % 5.2 < .3 ? 1 : v.lid;
     for (const e of this.eyes) e.lid.rotation.x = lerp(-1.25, 1.2, blink);
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
     const [l, r] = this.arms, w = v.wave, q = v.sip;
-    l.sh.rotation.set(lerp(-.75, -.5, w), 0, lerp(-.5, -2.25, w)); l.el.rotation.set(lerp(-.75, -.2, w), 0, lerp(.45, -.35 + Math.sin(t * 3.4) * .28, w));
-    r.sh.rotation.set(lerp(-.62, -.9, q), 0, lerp(.22, .3, q)); r.el.rotation.set(lerp(-1.15, -2.0, q), 0, lerp(-.75, -.75, q));
+    l.sh.rotation.set(lerp(-.45, -.5, w), 0, lerp(-.62, -2.25, w)); l.el.rotation.set(lerp(-.7, -.2, w), 0, lerp(.3, -.35 + Math.sin(t * 3.4) * .28, w));
+    r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q)); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));
     this.root.updateMatrixWorld(true); r.h.getWorldPosition(this.p); this.root.worldToLocal(this.p);
     this.cup.position.set(this.p.x - .16, this.p.y + .12, this.p.z + .16); this.cup.rotation.set(-q * .5, 0, 0);
     this.steam.forEach((o, i) => { const u = (t * .35 + i / 3) % 1; o.position.set(Math.sin(u * 5 + i * 2) * .06, .26 + u * .5, 0); o.scale.setScalar(.035 + u * .05); o.material.opacity = .4 * (1 - u) * (1 - q); });
