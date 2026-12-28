@@ -1,6 +1,7 @@
 // Schach zu zweit – Züge, Bild und Ton laufen direkt zwischen zwei Geräten (WebRTC).
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
+import { Head, load as loadHeads } from './kopf.js?v=4';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -90,6 +91,7 @@ function pickPromo() {
 }
 
 // ---------- Zeichnen ----------
+const heads = { me: new Head(), you: new Head() };
 $('board').innerHTML = Array.from({ length: 64 }, () => '<button type="button" class="sq"></button>').join('');
 const cells = [...$('board').children];
 const viewFlip = () => (room ? mine() === 'b' : false);
@@ -107,8 +109,9 @@ function draw() {
       + (last && (last.slice(0, 2) === q || last.slice(2, 4) === q) ? ' last' : '')
       + (chk && p?.type === 'k' && p.color === G.turn() ? ' chk' : '')
       + (sel === q ? ' sel' : '') + (targets.includes(q) ? ' to' + (p ? ' cap' : '') : '');
-    const key = p ? p.type + p.color : '';
-    if (c.dataset.p !== key) { c.dataset.p = key; c.innerHTML = p ? piece(p.type, p.color) : ''; }
+    const hd = p?.type === 'k' && seated ? heads[p.color === mine() ? 'me' : 'you'] : null;
+    const key = p ? p.type + p.color + (hd?.on ? (hd === heads.me ? 'M' : 'Y') : '') : '';
+    if (c.dataset.p !== key) { c.dataset.p = key; if (hd?.on) c.replaceChildren(hd.canvas); else c.innerHTML = p ? piece(p.type, p.color) : ''; }
     c.setAttribute('aria-label', q + (p ? ` ${NAME[p.type]} ${p.color === 'w' ? 'weiß' : 'schwarz'}` : ''));
   });
   if (!seated) return;
@@ -158,6 +161,8 @@ addEventListener('pointermove', e => {
     const g = drag.g = document.createElement('div'), p = G.get(drag.q);
     if (!p) { drag = null; return; }
     g.id = 'ghost'; g.innerHTML = piece(p.type, p.color);
+    const hc = drag.el.querySelector('canvas');
+    if (hc) { const k = document.createElement('canvas'); k.width = hc.width; k.height = hc.height; k.getContext('2d').drawImage(hc, 0, 0); k.style.width = '100%'; g.replaceChildren(k); }
     g.style.width = g.style.height = drag.el.clientWidth * 1.15 + 'px';
     drag.el.firstChild.style.opacity = .3; document.body.append(g);
   }
@@ -273,7 +278,7 @@ function onData(d) {
     draw(); drawCams(); media();
   } else if (d.t === 'rtc') signal(d);
   else if (d.t === 'please' && !cam) {
-    confirmBox(`${youName()} möchte dich beim Spielen sehen. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
+    confirmBox(`${youName()} möchte dich beim Spielen sehen. Dein Kopf erscheint dann auch als Comic-König auf dem Brett. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
   } else if (d.t === 'nocam') { $('youTxt').textContent = `${youName()} möchte die Kamera gerade nicht einschalten`; }
 }
 setInterval(() => {
@@ -396,6 +401,34 @@ function drawCams() {
   const txt = !linked() ? (you ? `${youName()} ist gerade nicht verbunden` : 'Lade dein Gegenüber ein') : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild wird verbunden' : `Kamera von ${youName()} ist aus`;
   if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
 }
+
+// ---------- Comic-Köpfe auf den Königsfeldern ----------
+let kings = store.get('kings') !== false, kingsBad = false;
+const kingsUi = () => { $('kings').textContent = kings ? 'Gesichter als Könige: an' : 'Gesichter als Könige: aus'; };
+$('kings').onclick = () => { kings = !kings; store.set('kings', kings); kingsUi(); };
+kingsUi();
+const source = { me: () => cam && $('vMe'), you: () => linked() && you?.cam && pc?.connectionState === 'connected' && $('vYou') };
+async function kingLoop() {
+  let pause = 300;
+  try {
+    let redraw = false;
+    for (const k of ['me', 'you']) {
+      const h = heads[k], v = kings && !document.hidden && source[k](), was = h.on;
+      if (!v) h.reset();
+      else if (!kingsBad) {
+        try { await loadHeads(); } catch (e) { console.warn(e); kingsBad = true; setTimeout(() => { kingsBad = false; }, 60000); continue; }
+        if (source[k]() !== v) { h.reset(); redraw ||= was; continue; } // inzwischen ausgeschaltet
+        const t = performance.now();
+        h.update(v, colorOf(k === 'me' ? seat : other(seat)) === 'w');
+        pause = Math.max(k === 'me' || pause === 300 ? 90 : pause, (performance.now() - t) * 2.5); // schwache Geräte schonen
+      }
+      if (h.on !== was) redraw = true;
+    }
+    if (redraw && !drag) draw();
+  } catch (e) { console.warn(e); pause = 2000; }
+  setTimeout(kingLoop, pause);
+}
+kingLoop();
 
 // Nur im Vordergrund: weg vom Brett = Kamera und Mikrofon wirklich aus
 let lock = null;
