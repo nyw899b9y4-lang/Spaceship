@@ -67,7 +67,8 @@ function receive(raw) {
   draw();
 }
 const over = () => !!S.end || G.isGameOver();
-const canMove = () => room && !over() && G.turn() === mine();
+let seated = false; // erst nach dem Betreten spielbar
+const canMove = () => seated && !over() && G.turn() === mine();
 
 async function tryMove(from, to) {
   const opts = G.moves({ square: from, verbose: true }).filter(x => x.to === to);
@@ -110,7 +111,7 @@ function draw() {
     if (c.dataset.p !== key) { c.dataset.p = key; c.innerHTML = p ? piece(p.type, p.color) : ''; }
     c.setAttribute('aria-label', q + (p ? ` ${NAME[p.type]} ${p.color === 'w' ? 'weiß' : 'schwarz'}` : ''));
   });
-  if (!room) return;
+  if (!seated) return;
 
   let t;
   if (S.end?.why === 'resign') t = S.end.win === seat ? `${youName()} gibt auf. Du gewinnst.` : `Du hast aufgegeben. ${youName()} gewinnt.`;
@@ -273,7 +274,7 @@ function onData(d) {
   } else if (d.t === 'nocam') { $('youTxt').textContent = `${youName()} möchte die Kamera gerade nicht einschalten`; }
 }
 setInterval(() => {
-  if (!room || document.hidden) return;
+  if (!seated || document.hidden) return;
   if (conn && Date.now() - heard > 14000) lost();
   if (linked()) return status();
   if (!peer || peer.destroyed) openPeer();
@@ -283,7 +284,7 @@ setInterval(() => {
 let tick = 1;
 
 function drawNet() {
-  if (!room) return;
+  if (!seated) return;
   const on = linked();
   $('net').textContent = on ? (you?.vis === false ? `${youName()} hat die Seite gerade nicht im Vordergrund` : `Verbunden mit ${youName()}`)
     : !navigator.onLine ? 'Kein Internet. Deine Partie bleibt gespeichert.'
@@ -396,7 +397,7 @@ function drawCams() {
 // Nur im Vordergrund: weg vom Brett = Kamera und Mikrofon wirklich aus
 let lock = null;
 async function visible() {
-  if (!room) return;
+  if (!seated) return;
   if (document.hidden) {
     if (cam) { const t = cam; cam = null; t.stop(); }
     if (mic) { const t = mic; mic = null; t.stop(); }
@@ -416,7 +417,7 @@ addEventListener('pagehide', () => { cam?.stop(); mic?.stop(); });
 function enter() {
   me.name = $('name').value.trim(); store.set('name', me.name);
   const r = valid(store.get('p:' + room)); if (r) { S = r.s; G = r.g; }
-  store.set('in:' + room + seat, 1);
+  store.set('in:' + room + seat, 1); seated = true;
   document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
   openPeer(); draw(); drawCams(); visible();
 }
