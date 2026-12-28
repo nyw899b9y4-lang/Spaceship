@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=17';
-import { JOKES, LINES, TIPS } from './sprueche.js?v=19';
+import { JOKES, LINES, TIPS } from './sprueche.js?v=22';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -539,8 +539,8 @@ function drawCams() {
 
 // ---------- Bruno, das Faultier ----------
 const pickI = l => Math.floor(Math.random() * l.length);
-const fresh1 = {}; // auch Vorschläge und Komplimente nicht gleich wiederholen
-function pickNew(k, l) { let f = (fresh1[k] ||= []); if (f.length >= l.length) f = fresh1[k] = f.slice(-1); const left = l.map((_, i) => i).filter(i => !f.includes(i)), i = left.length ? left[pickI(left)] : 0; f.push(i); return i; }
+const fresh1 = { nice: (store.get('nett') || []).filter(i => TIPS.nice[i]) }; // auch Vorschläge und Komplimente nicht gleich wiederholen
+function pickNew(k, l) { let f = (fresh1[k] ||= []); if (f.length >= l.length) f = fresh1[k] = f.slice(-Math.ceil(l.length / 4)); const left = l.map((_, i) => i).filter(i => !f.includes(i)), i = left.length ? left[pickI(left)] : 0; f.push(i); return i; }
 // Sprüche ergeben sich aus dem Spielstand, darum hören beide dasselbe.
 let okta = null, oktaMode = store.get('okta') === 'aus' ? 'aus' : 'an', sayTimer = 0, lastTalk = Date.now();
 const MODES = { an: 'Bruno: an', aus: 'Bruno: aus' }; // Bruno schreibt nur, er spricht nicht
@@ -617,7 +617,9 @@ function showTip(k, i, x) {
   if (k === 'cam') return say(text, 'wave', cam ? null : { label: 'Kamera einschalten', run: () => camera(true) });
   if (k === 'chat') return say(text, 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
   if (k === 'walk') return stroll(x, text);
-  if (k === 'nice' && (x === 'a' || x === 'b')) { niceWho = other(x); return say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
+  if (k === 'nice' && (x === 'a' || x === 'b')) {
+    niceWho = other(x); fresh1.nice = fresh1.nice.filter(n => n !== i).concat(i); store.set('nett', fresh1.nice); // beide Geräte merken sich, was schon dran war
+    return say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
   if (k === 'pose' && (x === 'a' || x === 'b')) { poseWho = other(x); say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
 }
 function giveTip(k, x) { const i = pickNew(k, TIPS[k]); send({ t: 'tip', k, i, x }); showTip(k, i, x); }
