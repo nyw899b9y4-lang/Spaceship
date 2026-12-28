@@ -1,0 +1,441 @@
+// Schach zu zweit – Züge, Bild und Ton laufen direkt zwischen zwei Geräten (WebRTC).
+// Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
+import { Chess } from './vendor/chess-1.4.0.js';
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('schach:' + k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('schach:' + k, JSON.stringify(v)); } catch { /* privater Modus */ } },
+};
+const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
+
+// ---------- Figuren ----------
+const BASE = '<path d="M11 39h23v-3.5c0-1.5-1.5-2.5-3-2.5H14c-1.5 0-3 1-3 2.5z"/>';
+const SHAPE = {
+  p: '<path d="M16 33c3-4 4-7 4-11h5c0 4 1 7 4 11z"/><rect x="16" y="20" width="13" height="3" rx="1.5"/><circle cx="22.5" cy="14" r="6"/>',
+  r: '<path d="M15 33l1.5-15h12L30 33z"/><path d="M12 8h5v3h3.5V8h4v3H28V8h5v8.5c0 1-.8 1.5-2 1.5H14c-1.2 0-2-.5-2-1.5z"/>',
+  n: '<path d="M13 33c0-7 7-9 7-14-2 1-4 3-6.5 3.5-2 .4-3.500-1.500-3-3.500.6-2.500 4-6 6-8.500.5-1.500 1-3 2-5l3 3c8 .5 12.500 8 11 24.500z"/><circle cx="19" cy="13.500" r=".9"/>',
+  b: '<path d="M15 33c3-3 4-5 4-8h7c0 3 1 5 4 8z"/><path d="M22.500 8c5 4 7.500 7.500 7.500 10.500 0 3-2 4.500-4 4.500h-7c-2 0-4-1.500-4-4.500C15 15.500 17.500 12 22.500 8z"/><rect x="15" y="23" width="15" height="3" rx="1.500"/><circle cx="22.500" cy="6.500" r="2.300"/><path d="M25.500 13l-3 4.500"/>',
+  q: '<path d="M15 33c0-4-2.500-12-5-18l6.500 6L17.500 11l5 9 5-9L28.500 21l6.500-6c-2.500 6-5 14-5 18z"/><circle cx="9.500" cy="13.500" r="2.200"/><circle cx="17.500" cy="9.500" r="2.200"/><circle cx="27.500" cy="9.500" r="2.200"/><circle cx="35.500" cy="13.500" r="2.200"/>',
+  k: '<path d="M21 3.500h3v3h3v3h-3V14h-3V9.500h-3v-3h3z"/><path d="M22.500 23c-4-5-4-8 0-11 4 3 4 6 0 11z"/><path d="M15 33c-7-6-8-13-2-15 4-1.300 7.500 1 9.500 5 2-4 5.500-6.300 9.500-5 6 2 5 9-2 15z"/>',
+};
+const piece = (t, c) => `<svg class="pc ${c}" viewBox="0 0 45 45" aria-hidden="true">${SHAPE[t]}${BASE}</svg>`;
+const NAME = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' };
+const DE = { N: 'S', B: 'L', R: 'T', Q: 'D', K: 'K' };
+const san = s => s.replace(/[NBRQK]/g, x => DE[x]);
+
+// ---------- Partie ----------
+// Zwei Plätze a und b. b hat Weiß, wenn flip gesetzt ist (Farbwechsel bei neuer Partie).
+const fresh = () => ({ v: 0, n: 1, flip: false, m: [], end: null, ask: null });
+let room = null, seat = 'a', S = fresh(), G = new Chess(), sel = null;
+let me = { name: store.get('name') || '' }, you = null;
+const other = s => (s === 'a' ? 'b' : 'a');
+const colorOf = s => ((s === 'a') !== S.flip ? 'w' : 'b');
+const mine = () => colorOf(seat);
+const youName = () => you?.name || 'Gegenüber';
+
+function replay(m) {
+  const g = new Chess();
+  for (const u of m) g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  return g;
+}
+function valid(s) {
+  try {
+    if (!s || !Number.isInteger(s.v) || !Number.isInteger(s.n) || !Array.isArray(s.m) || s.m.length > 1200) return null;
+    if (!s.m.every(u => /^[a-h][1-8][a-h][1-8][nbrq]?$/.test(u))) return null;
+    const seatOk = x => x === 'a' || x === 'b';
+    const end = s.end && ['resign', 'draw'].includes(s.end.why) ? { why: s.end.why, win: seatOk(s.end.win) ? s.end.win : null } : null;
+    const ask = s.ask && seatOk(s.ask.by) && ['undo', 'draw', 'new'].includes(s.ask.kind) ? { by: s.ask.by, kind: s.ask.kind } : null;
+    return { s: { v: s.v, n: s.n, flip: !!s.flip, m: [...s.m], end, ask }, g: replay(s.m) };
+  } catch { return null; }
+}
+function change(patch) {
+  S = { ...S, ...patch, v: S.v + 1 };
+  G = replay(S.m); sel = null;
+  store.set('p:' + room, S);
+  send({ t: 'state', s: S });
+  draw();
+}
+function receive(raw) {
+  const r = valid(raw);
+  if (!r) return;
+  const a = JSON.stringify(r.s), b = JSON.stringify(S);
+  if (r.s.v < S.v || (r.s.v === S.v && a < b)) return send({ t: 'state', s: S });
+  if (a === b) return;
+  S = r.s; G = r.g; sel = null;
+  store.set('p:' + room, S);
+  draw();
+}
+const over = () => !!S.end || G.isGameOver();
+const canMove = () => room && !over() && G.turn() === mine();
+
+async function tryMove(from, to) {
+  const opts = G.moves({ square: from, verbose: true }).filter(x => x.to === to);
+  if (!opts.length) return false;
+  let promo = '';
+  if (opts[0].promotion) { promo = await pickPromo(); if (!promo || !canMove()) { sel = null; draw(); return true; } }
+  change({ m: [...S.m, from + to + promo], ask: null });
+  return true;
+}
+function pickPromo() {
+  return new Promise(res => {
+    const d = $('promo');
+    $('promoRow').innerHTML = ['q', 'r', 'b', 'n'].map(t => `<button data-t="${t}" aria-label="${NAME[t]}" style="position:relative">${piece(t, mine())}</button>`).join('');
+    let v = '';
+    $('promoRow').onclick = e => { const b = e.target.closest('button'); if (b) { v = b.dataset.t; d.close(); } };
+    d.onclose = () => res(v);
+    d.showModal();
+  });
+}
+
+// ---------- Zeichnen ----------
+$('board').innerHTML = Array.from({ length: 64 }, () => '<button type="button" class="sq"></button>').join('');
+const cells = [...$('board').children];
+const viewFlip = () => (room ? mine() === 'b' : false);
+const nameAt = i => { const f = i % 8, r = i >> 3; return viewFlip() ? 'hgfedcba'[f] + (r + 1) : 'abcdefgh'[f] + (8 - r); };
+
+function draw() {
+  const fl = viewFlip(), last = S.m.at(-1), chk = G.inCheck();
+  const targets = sel ? G.moves({ square: sel, verbose: true }).map(x => x.to) : [];
+  $('files').innerHTML = [...(fl ? 'hgfedcba' : 'abcdefgh')].map(x => `<span>${x}</span>`).join('');
+  $('ranks').innerHTML = [...(fl ? '12345678' : '87654321')].map(x => `<span>${x}</span>`).join('');
+  cells.forEach((c, i) => {
+    const q = nameAt(i), p = G.get(q);
+    c.dataset.q = q;
+    c.className = 'sq' + (((i % 8) + (i >> 3)) % 2 ? ' d' : '')
+      + (last && (last.slice(0, 2) === q || last.slice(2, 4) === q) ? ' last' : '')
+      + (chk && p?.type === 'k' && p.color === G.turn() ? ' chk' : '')
+      + (sel === q ? ' sel' : '') + (targets.includes(q) ? ' to' + (p ? ' cap' : '') : '');
+    const key = p ? p.type + p.color : '';
+    if (c.dataset.p !== key) { c.dataset.p = key; c.innerHTML = p ? piece(p.type, p.color) : ''; }
+    c.setAttribute('aria-label', q + (p ? ` ${NAME[p.type]} ${p.color === 'w' ? 'weiß' : 'schwarz'}` : ''));
+  });
+  if (!room) return;
+
+  let t;
+  if (S.end?.why === 'resign') t = S.end.win === seat ? `${youName()} gibt auf. Du gewinnst.` : `Du hast aufgegeben. ${youName()} gewinnt.`;
+  else if (S.end) t = 'Remis vereinbart.';
+  else if (G.isCheckmate()) t = G.turn() === mine() ? `Schachmatt. ${youName()} gewinnt.` : 'Schachmatt. Du gewinnst.';
+  else if (G.isStalemate()) t = 'Patt. Die Partie endet remis.';
+  else if (G.isGameOver()) t = 'Remis.';
+  else t = (G.turn() === mine() ? 'Du bist am Zug' : `${youName()} ist am Zug`) + (chk ? ', Schach!' : '');
+  $('turn').textContent = t;
+  document.title = !over() && G.turn() === mine() ? '● Du bist am Zug' : 'Schach zu zweit';
+
+  const h = G.history();
+  $('moves').innerHTML = h.map((x, i) => (i % 2 ? '' : `<i>${i / 2 + 1}.</i>`) + `<span>${san(x)}</span>`).join('');
+  $('moves').scrollTop = 1e6;
+  $('taken').innerHTML = G.history({ verbose: true }).filter(x => x.captured)
+    .map(x => piece(x.captured, x.color === 'w' ? 'b' : 'w')).join('');
+
+  const iAsk = S.ask?.by === seat, askMe = S.ask && !iAsk;
+  $('ask').hidden = !askMe;
+  if (askMe) $('askTxt').textContent = youName() + { undo: ' möchte einen Zug zurücknehmen.', draw: ' bietet Remis an.', new: ' möchte neu beginnen.' }[S.ask.kind];
+  const myMoves = S.m.length > (mine() === 'w' ? 0 : 1);
+  $('undo').disabled = over() || !myMoves || !!S.ask;
+  $('draw').disabled = $('resign').disabled = over() || !S.m.length || !!S.ask;
+  $('again').disabled = !S.m.length || !!S.ask;
+  $('undo').textContent = iAsk && S.ask.kind === 'undo' ? 'Anfrage läuft' : 'Zug zurück';
+  $('draw').textContent = iAsk && S.ask.kind === 'draw' ? 'Remis angeboten' : 'Remis anbieten';
+  $('again').textContent = iAsk && S.ask.kind === 'new' ? 'Anfrage läuft' : 'Neue Partie';
+  drawNet();
+}
+
+// Tippen oder ziehen
+let drag = null, skipClick = false;
+const pick = q => { const p = G.get(q); return canMove() && p && p.color === mine(); };
+$('board').addEventListener('pointerdown', e => {
+  const c = e.target.closest('.sq'); skipClick = false;
+  if (!c || e.button) return;
+  if (pick(c.dataset.q)) { drag = { q: c.dataset.q, x: e.clientX, y: e.clientY, el: c, g: null }; }
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.g) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    sel = drag.q; draw();
+    const g = drag.g = document.createElement('div'), p = G.get(drag.q);
+    if (!p) { drag = null; return; }
+    g.id = 'ghost'; g.innerHTML = piece(p.type, p.color);
+    g.style.width = g.style.height = drag.el.clientWidth * 1.15 + 'px';
+    drag.el.firstChild.style.opacity = .3; document.body.append(g);
+  }
+  drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px';
+});
+const dropDrag = () => { const d = drag; drag = null; if (d?.g) { d.g.remove(); if (d.el.firstChild) d.el.firstChild.style.opacity = ''; } return d; };
+addEventListener('pointerup', async e => {
+  const d = dropDrag();
+  if (!d?.g) return;
+  skipClick = true; setTimeout(() => { skipClick = false; }, 50);
+  const q = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq')?.dataset.q;
+  if (!(q && canMove() && await tryMove(d.q, q))) { sel = null; draw(); }
+});
+addEventListener('pointercancel', dropDrag);
+$('board').addEventListener('click', async e => {
+  const c = e.target.closest('.sq');
+  if (!c || skipClick) return;
+  const q = c.dataset.q;
+  if (sel && canMove() && sel !== q && await tryMove(sel, q)) return;
+  sel = pick(q) && sel !== q ? q : null; draw();
+});
+
+// ---------- Rückfragen und Knöpfe ----------
+function confirmBox(text, yes, no) {
+  return new Promise(res => {
+    const d = $('dlg'); if (d.open) d.close();
+    $('dlgTxt').textContent = text; $('dlgYes').textContent = yes; $('dlgNo').textContent = no;
+    let v = false;
+    $('dlgYes').onclick = () => { v = true; d.close(); };
+    $('dlgNo').onclick = () => d.close();
+    d.onclose = () => { d.onclose = null; res(v); };
+    d.showModal();
+  });
+}
+const newGame = () => ({ n: S.n + 1, flip: !S.flip, m: [], end: null, ask: null });
+$('undo').onclick = () => change({ ask: { by: seat, kind: 'undo' } });
+$('draw').onclick = () => change({ ask: { by: seat, kind: 'draw' } });
+$('again').onclick = () => (over() ? change(newGame()) : change({ ask: { by: seat, kind: 'new' } }));
+$('resign').onclick = async () => { if (await confirmBox('Partie aufgeben?', 'Aufgeben', 'Weiterspielen') && !over()) change({ end: { why: 'resign', win: other(seat) }, ask: null }); };
+$('no').onclick = () => change({ ask: null });
+$('yes').onclick = () => {
+  const a = S.ask; if (!a) return;
+  if (a.kind === 'draw') change({ end: { why: 'draw', win: null }, ask: null });
+  if (a.kind === 'new') change(newGame());
+  if (a.kind === 'undo') change({ m: S.m.slice(0, S.m.length - (G.turn() === colorOf(a.by) ? 2 : 1)), ask: null });
+};
+
+const linkFor = s => location.href.split('#')[0] + '#' + room + '-' + s;
+async function copy(btn, url) {
+  const old = btn.dataset.l ||= btn.textContent;
+  try { await navigator.clipboard.writeText(url); btn.textContent = 'Kopiert'; }
+  catch { await confirmBox(url, 'Fertig', 'Schließen'); }
+  setTimeout(() => { btn.textContent = old; }, 2000);
+}
+$('copy').onclick = () => copy($('copy'), linkFor(other(seat)));
+$('share').onclick = async () => {
+  const url = linkFor(other(seat));
+  if (!navigator.share) return copy($('share'), url);
+  try { await navigator.share({ title: 'Schach zu zweit', text: 'Spielst du eine Partie Schach mit mir?', url }); } catch { /* abgebrochen */ }
+};
+$('own').onclick = async () => {
+  if (await confirmBox('Dieser Link öffnet deinen eigenen Platz auf einem anderen Gerät. Schließ diese Seite hier, sobald du dort spielst.', 'Link kopieren', 'Abbrechen')) copy($('own'), linkFor(seat));
+};
+$('swap').onclick = () => { location.hash = room + '-' + other(seat); };
+
+// ---------- Verbindung ----------
+let peer = null, conn = null, dials = [], slot = 0, heard = 0, netErr = '';
+const pid = (s, i) => `schachzuzweit-${room}-${s}${i}`;
+const token = store.get('token') || rnd(20); store.set('token', token);
+const linked = () => !!conn?.open;
+function send(x) { if (linked()) { try { conn.send(x); } catch { /* wird neu verbunden */ } } }
+const status = () => send({ t: 'hi', name: me.name, cam: !!cam, mic: !!mic, vis: !document.hidden, v: S.v });
+
+function openPeer() {
+  peer?.destroy();
+  const p = peer = new Peer(pid(seat, slot), { token, debug: 0, ...(window.SCHACH_PEER || {}) });
+  p.on('open', () => { netErr = ''; if (seat === 'b') dial(); drawNet(); });
+  p.on('connection', c => p === peer && wire(c));
+  p.on('error', e => {
+    if (p !== peer || e.type === 'peer-unavailable') return;
+    if (e.type === 'unavailable-id') { slot = (slot + 1) % 3; setTimeout(() => p === peer && openPeer(), 600); return; }
+    netErr = e.type; drawNet();
+  });
+}
+function dial() { // nur Platz b wählt, damit es genau eine Verbindung gibt
+  if (!peer?.open || linked()) return;
+  dials.forEach(c => c.close());
+  dials = [0, 1, 2].map(i => peer.connect(pid('a', i), { reliable: true, serialization: 'json' })).filter(Boolean);
+  dials.forEach(wire);
+}
+function wire(c) {
+  const ready = () => {
+    if (conn && conn !== c && linked() && conn.peer !== c.peer && Date.now() - heard < 9000) { c.close(); return; }
+    if (conn && conn !== c) conn.close();
+    conn = c; heard = Date.now(); dials.filter(x => x !== c).forEach(x => x.close()); dials = [];
+    endMedia(); status(); send({ t: 'state', s: S }); draw(); drawCams();
+  };
+  if (c.open) ready(); else c.on('open', ready);
+  c.on('data', d => { if (c === conn) { heard = Date.now(); onData(d); } });
+  c.on('close', () => { if (c === conn) lost(); });
+}
+function lost() { const c = conn; conn = null; you = you && { ...you, cam: false, mic: false }; c?.close(); endMedia(); drawNet(); drawCams(); }
+
+function onData(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'state') receive(d.s);
+  else if (d.t === 'hi') {
+    you = { name: String(d.name || '').slice(0, 24), cam: !!d.cam, mic: !!d.mic, vis: d.vis !== false };
+    if (d.v !== S.v) send({ t: 'state', s: S });
+    draw(); drawCams(); media();
+  } else if (d.t === 'rtc') signal(d);
+  else if (d.t === 'please' && !cam) {
+    confirmBox(`${youName()} möchte dich beim Spielen sehen. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
+  } else if (d.t === 'nocam') { $('youTxt').textContent = `${youName()} möchte die Kamera gerade nicht einschalten`; }
+}
+setInterval(() => {
+  if (!room || document.hidden) return;
+  if (conn && Date.now() - heard > 14000) lost();
+  if (linked()) return status();
+  if (!peer || peer.destroyed) openPeer();
+  else if (peer.disconnected) { try { peer.reconnect(); } catch { openPeer(); } }
+  else if (seat === 'b' && tick++ % 2 === 0) dial();
+}, 4000);
+let tick = 1;
+
+function drawNet() {
+  if (!room) return;
+  const on = linked();
+  $('net').textContent = on ? (you?.vis === false ? `${youName()} hat die Seite gerade nicht im Vordergrund` : `Verbunden mit ${youName()}`)
+    : !navigator.onLine ? 'Kein Internet. Deine Partie bleibt gespeichert.'
+      : netErr && !peer?.open ? 'Verbindungsdienst nicht erreichbar. Neuer Versuch läuft.'
+        : you ? `${youName()} ist nicht verbunden. Die Partie bleibt gespeichert.` : 'Warte auf dein Gegenüber';
+  $('invite').hidden = on || !!you;
+  $('twice').hidden = on || !(slot > 0 && peer?.open);
+}
+
+// ---------- Kamera und Mikrofon ----------
+let cam = null, mic = null, wantCam = false, wantMic = false, pc = null, pcId = '', pcAt = 0, senders = {};
+const VIDEO = { video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 24 } } };
+const why = e => (e?.name === 'NotAllowedError' ? 'Zugriff im Browser nicht erlaubt' : e?.name === 'NotFoundError' ? 'Keine Kamera gefunden' : e?.name === 'NotReadableError' ? 'Kamera wird schon benutzt' : 'Kamera nicht verfügbar');
+
+let camBusy = false;
+async function camera(on) {
+  wantCam = on;
+  if (camBusy) return;
+  camBusy = true;
+  try {
+    if (on && !cam) {
+      const st = await navigator.mediaDevices.getUserMedia(VIDEO), t = st.getVideoTracks()[0];
+      cam = t; t.onended = () => { if (cam === t) { cam = null; wantCam = false; push(); } };
+      $('meTxt').textContent = 'Deine Kamera ist aus';
+    }
+  } catch (e) { wantCam = false; $('meTxt').textContent = why(e); }
+  camBusy = false;
+  if (cam && (!wantCam || document.hidden)) { const t = cam; cam = null; t.stop(); }
+  push();
+}
+async function micro(on) {
+  wantMic = on;
+  try {
+    if (on && !mic) mic = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })).getAudioTracks()[0];
+  } catch { wantMic = false; $('net').textContent = 'Mikrofon nicht verfügbar oder nicht erlaubt'; }
+  if (mic && (!wantMic || document.hidden)) { mic.stop(); mic = null; }
+  push();
+}
+function push() { // eigene Spuren in die Verbindung legen
+  senders.video?.replaceTrack(cam).catch(() => {});
+  senders.audio?.replaceTrack(mic).catch(() => {});
+  status(); drawCams(); media();
+}
+$('camOn').onclick = () => camera(true);
+$('camOff').onclick = () => camera(false);
+$('mic').onclick = () => micro(!mic);
+$('askCam').onclick = () => { send({ t: 'please' }); $('youTxt').textContent = 'Anfrage gesendet'; $('askCam').disabled = true; setTimeout(() => { $('askCam').disabled = false; }, 8000); };
+
+function endMedia() { if (pc) { pc.onconnectionstatechange = null; pc.close(); } pc = null; pcId = ''; senders = {}; $('vYou').srcObject = null; }
+function makePc(id) {
+  endMedia();
+  const p = pc = new RTCPeerConnection(peer.options.config); pcId = id; pcAt = Date.now();
+  const st = new MediaStream(); $('vYou').srcObject = st;
+  p.onicecandidate = e => e.candidate && send({ t: 'rtc', id, ice: e.candidate.toJSON() });
+  p.ontrack = e => { st.addTrack(e.track); play(); };
+  p.onconnectionstatechange = () => { if (p === pc) { if (p.connectionState === 'failed') { endMedia(); if (seat === 'b') send({ t: 'rtc', redo: 1 }); media(); } drawCams(); } };
+  return p;
+}
+// Platz a baut die Bildverbindung auf, sobald eine Seite Kamera oder Mikrofon einschaltet
+async function media() {
+  if (seat !== 'a' || !linked()) return;
+  if (!(cam || mic || you?.cam || you?.mic)) return;
+  if (pc && (pc.connectionState === 'connected' || Date.now() - pcAt < 15000)) return;
+  const id = rnd(8), p = makePc(id);
+  try {
+    senders = { video: p.addTransceiver('video', { direction: 'sendrecv' }).sender, audio: p.addTransceiver('audio', { direction: 'sendrecv' }).sender };
+    await Promise.all([senders.video.replaceTrack(cam), senders.audio.replaceTrack(mic)]);
+    await p.setLocalDescription(await p.createOffer());
+    send({ t: 'rtc', id, sdp: { type: p.localDescription.type, sdp: p.localDescription.sdp } });
+  } catch (e) { console.warn(e); }
+}
+let queue = Promise.resolve();
+function signal(d) { queue = queue.then(() => doSignal(d)).catch(e => console.warn(e)); }
+async function doSignal(d) {
+  if (d.redo) { endMedia(); return media(); }
+  if (d.sdp?.type === 'offer' && seat === 'b') {
+    const p = makePc(d.id);
+    await p.setRemoteDescription(d.sdp);
+    for (const t of p.getTransceivers()) { t.direction = 'sendrecv'; senders[t.receiver.track.kind] = t.sender; }
+    await Promise.all([senders.video?.replaceTrack(cam), senders.audio?.replaceTrack(mic)]);
+    await p.setLocalDescription(await p.createAnswer());
+    send({ t: 'rtc', id: d.id, sdp: { type: p.localDescription.type, sdp: p.localDescription.sdp } });
+  } else if (pc && d.id === pcId) {
+    if (d.sdp?.type === 'answer') await pc.setRemoteDescription(d.sdp);
+    else if (d.ice) await pc.addIceCandidate(d.ice);
+  }
+}
+async function play() {
+  const v = $('vYou');
+  try { await v.play(); $('unmute').hidden = !v.muted; }
+  catch (e) { if (e.name === 'NotAllowedError') { v.muted = true; $('unmute').hidden = false; v.play().catch(() => {}); } }
+}
+$('unmute').onclick = () => { $('vYou').muted = false; play(); };
+
+let shown = '';
+function drawCams() {
+  const v = $('vMe');
+  if (v.srcObject?.getTracks()[0] !== (cam || undefined)) v.srcObject = cam ? new MediaStream([cam]) : null;
+  v.hidden = $('camOff').hidden = !cam; $('meOff').hidden = !!cam;
+  $('mic').textContent = mic ? 'Mikrofon aus' : 'Mikrofon an';
+  const see = linked() && you?.cam && pc?.connectionState === 'connected';
+  // nicht "hidden": der Ton soll auch ohne Bild laufen
+  $('vYou').style.opacity = see ? 1 : 0; $('youOff').hidden = !!see;
+  $('youTag').textContent = linked() ? youName() + (you?.mic ? ', Ton an' : '') : '';
+  $('askCam').hidden = !linked() || !!you?.cam || you?.vis === false;
+  const txt = !linked() ? 'Hier erscheint dein Gegenüber' : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild wird verbunden' : `Kamera von ${youName()} ist aus`;
+  if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
+}
+
+// Nur im Vordergrund: weg vom Brett = Kamera und Mikrofon wirklich aus
+let lock = null;
+async function visible() {
+  if (!room) return;
+  if (document.hidden) {
+    if (cam) { const t = cam; cam = null; t.stop(); }
+    if (mic) { const t = mic; mic = null; t.stop(); }
+    push(); return;
+  }
+  try { lock = await navigator.wakeLock?.request('screen'); } catch { /* nicht nötig */ }
+  if (!peer || peer.destroyed) openPeer(); else if (peer.disconnected) { try { peer.reconnect(); } catch { openPeer(); } }
+  status();
+  if (wantCam) await camera(true);
+  if (wantMic) await micro(true);
+}
+document.addEventListener('visibilitychange', visible);
+addEventListener('online', drawNet); addEventListener('offline', drawNet);
+addEventListener('pagehide', () => { cam?.stop(); mic?.stop(); });
+
+// ---------- Start ----------
+function enter() {
+  me.name = $('name').value.trim(); store.set('name', me.name);
+  const r = valid(store.get('p:' + room)); if (r) { S = r.s; G = r.g; }
+  store.set('in:' + room + seat, 1);
+  document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
+  openPeer(); draw(); drawCams(); visible();
+}
+$('lobby').onsubmit = e => {
+  e.preventDefault();
+  if (!room) {
+    const c = new FormData($('lobby')).get('c');
+    seat = c === 'r' ? (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'a' : 'b') : c;
+    room = rnd(16); history.replaceState(null, '', '#' + room + '-' + seat);
+  }
+  enter();
+};
+addEventListener('hashchange', () => location.reload());
+$('name').value = me.name;
+const hash = location.hash.match(/^#([a-z2-9]{16})-([ab])$/);
+if (hash) {
+  [, room, seat] = hash;
+  $('intro').textContent = `Du bist zu einer Partie eingeladen und beginnst mit ${seat === 'a' ? 'Weiß' : 'Schwarz'}.`;
+  $('colors').hidden = true; $('start').textContent = 'Ans Brett';
+}
+draw();
+if (hash && store.get('in:' + room + seat)) enter();
