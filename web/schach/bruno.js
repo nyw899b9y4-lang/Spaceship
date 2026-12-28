@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class Bruno {
   constructor(canvas) {
-    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0 };
+    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0 }; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const s = this.s = new T.Scene(), c = this.c = new T.PerspectiveCamera(28, 1, .1, 50);
@@ -21,7 +21,8 @@ export class Bruno {
     const grp = (p, x, y, z) => { const o = new T.Group(); o.position.set(x, y, z); p.add(o); return o; };
     const root = this.root = grp(s, 0, 0, 0); root.rotation.y = .12;
     // Sitzsack
-    add(root, ball, bag, 0, -1.22, -.1, 1.62, .66, 1.2); add(root, ball, bag2, 0, -.2, -.85, 1.32, 1.25, .78);
+    const seat = this.seat = grp(root, 0, 0, 0);
+    add(seat, ball, bag, 0, -1.22, -.1, 1.62, .66, 1.2); add(seat, ball, bag2, 0, -.2, -.85, 1.32, 1.25, .78);
     // Körper, zurückgelehnt
     const body = this.body = grp(root, 0, -.36, .5); body.rotation.x = -.16;
     add(body, ball, fur, 0, 0, 0, .98, .98, .74);
@@ -33,8 +34,9 @@ export class Bruno {
     const tx = new T.CanvasTexture(tc); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
     add(belly, new T.SphereGeometry(1, 32, 24, Math.PI / 2 - .86, 1.72, Math.PI / 2 - .74, 1.36), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), 0, -.02, .26, .83, .85, .59);
     // Beine: ausgestreckt, ein Fuß wippt
+    this.legs = [];
     this.feet = [-1, 1].map(k => {
-      const l = grp(root, k * .72, -1.34, .7); l.rotation.set(1.42, 0, -k * .34);
+      const l = grp(root, k * .72, -1.34, .7); l.rotation.set(1.42, 0, -k * .34); this.legs.push(l);
       add(l, new T.CapsuleGeometry(.25, .62, 6, 18), fur, 0, .35, 0);
       const f = grp(l, 0, .82, 0); add(f, ball, deep, 0, .06, -.06, .27, .2, .33);
       for (const j of [-1, 0, 1]) { const w = add(f, new T.ConeGeometry(.06, .26, 12), claw, j * .14, .1, -.38); w.rotation.x = -1.5; }
@@ -71,6 +73,12 @@ export class Bruno {
     this.steam = [0, 1, 2].map(() => { const m = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }); return add(cup, ball, m, 0, .3, 0, .06); });
     this.frame = this.frame.bind(this); this.p = new T.Vector3();
   }
+  // Leerer Sitzsack als Bild, damit er stehen bleibt, während Bruno unterwegs ist
+  emptySeat() {
+    const keep = this.root.children.map(o => o.visible); this.root.children.forEach(o => { o.visible = o === this.seat; });
+    this.r.render(this.s, this.c); const u = this.canvas.toDataURL(); this.root.children.forEach((o, i) => { o.visible = keep[i]; }); return u;
+  }
+  footAt() { return .5 - new T.Vector3(0, -1.98, .5).project(this.c).y / 2; } // Höhe der Füße im Bild, 0 bis 1
   play(name) { this.act = name; this.actAt = performance.now(); }
   talk(ms) { this.talkUntil = performance.now() + ms; }
   hush() { this.talkUntil = 0; }
@@ -89,13 +97,13 @@ export class Bruno {
   pose(t, now) {
     const a = (now - this.actAt) / 1000, act = a < 3.6 ? this.act : '', v = this.v, ease = (k, to, f = .09) => { v[k] = lerp(v[k], to, f); };
     // Von selbst: alle 20 Sekunden ein Schluck Tee, sonst dösen
-    const idleSip = !act && now > this.talkUntil && t % 20 < 3;
+    const idleSip = !this.step && !act && now > this.talkUntil && t % 20 < 3;
     ease('sip', act === 'toast' || idleSip ? 1 : 0, .07); ease('wave', act === 'wave' ? 1 : 0, .08);
     ease('lid', act === 'wow' ? 0 : act === 'doze' ? 1 : now < this.talkUntil ? .18 : .34, .12);
     ease('tilt', act === 'doze' ? .3 : act === 'wow' ? -.06 : 0, .06); ease('nod', act === 'nod' ? Math.sin(a * 3.2) * .16 + .1 : 0, .2);
     const say = now < this.talkUntil ? Math.max(0, Math.sin(t * 9) * .6 + Math.sin(t * 5.3) * .4) : 0; ease('mouth', act === 'wow' ? .8 : say, .4);
     // Alle 12 Sekunden und bei jedem Spruch: Bauch wird dick, wackelt und geht wieder zurück
-    ease('fat', v.sip < .15 && act !== 'toast' && !idleSip && (t % 12 > 8.6 && t % 12 < 11 || (now < this.talkUntil && a < 2.4)) ? 1 : 0, .1);
+    ease('fat', this.bump ? 1.5 : v.sip < .15 && act !== 'toast' && !idleSip && (t % 12 > 8.6 && t % 12 < 11 || (now < this.talkUntil && a < 2.4)) ? 1 : 0, .1);
     const breath = Math.sin(t * 1.15), beat = this.dancing ? Math.sin(t * Math.PI * 1.7) : 0;
     const fat = v.fat * (1 + Math.sin(t * 7) * .06);
     this.body.scale.set(1 + breath * .012 + fat * .2, 1 + breath * .016 + fat * .03, 1 + breath * .025 + fat * .3);
@@ -106,6 +114,12 @@ export class Bruno {
     for (const e of this.eyes) e.lid.rotation.x = lerp(-1.25, 1.2, blink);
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
+    // Aufstehen und watscheln
+    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step;
+    const u = v.up, st = this.gait ? Math.sin(t * 6.5) : 0;
+    this.legs.forEach((o, i) => { const k = i ? 1 : -1; o.position.set(k * lerp(.72, .42, u), lerp(-1.34, -1.05, u), lerp(.7, .42, u)); o.rotation.set(lerp(1.42, Math.PI + k * st * .5, u), 0, -k * lerp(.34, .04, u)); });
+    this.turn = lerp(this.turn ?? .12, this.dir ? this.dir * .95 : .12, .14);
+    this.root.rotation.set(this.bump ? .12 : 0, this.turn, st * .075 * u); this.root.position.y = Math.abs(st) * .07 * u;
     const [l, r] = this.arms, w = v.wave, q = v.sip, mid = Math.sin(Math.PI * Math.min(1, Math.max(0, w))); // unterwegs nach vorn statt zur Seite
     l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * 1.1); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 2, 0, lerp(.3, -2.45 + Math.sin(t * 3.4) * .2, w));
     r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q) + fat * .14); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));

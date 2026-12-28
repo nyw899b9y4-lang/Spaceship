@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=17';
-import { JOKES, LINES, TIPS } from './sprueche.js?v=12';
+import { JOKES, LINES, TIPS } from './sprueche.js?v=18';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -200,7 +200,7 @@ function confirmBox(text, yes, no) {
     d.showModal();
   });
 }
-$('menu').onclick = () => { $('name2').value = me.name; $('more').showModal(); };
+$('menu').onclick = () => { $('name2').value = me.name; $('nice').textContent = `Bruno, ein Kompliment für ${youName()}`; $('more').showModal(); };
 $('name2').onchange = () => { const n = $('name2').value.trim(); if (!n) { $('name2').value = me.name; return; } me.name = $('name').value = n; store.set('name', n); status(); };
 $('close').onclick = () => $('more').close();
 for (const id of ['draw', 'resign', 'again', 'own']) $(id).addEventListener('click', () => $('more').close());
@@ -591,7 +591,7 @@ setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide et
 // Bruno schlägt etwas vor, dreht am Radio oder achtet auf die Haltung.
 // Platz a gibt den Takt vor, beide sehen dasselbe. Der Knopf wirkt nur auf dem eigenen Gerät.
 const born = Date.now(), done = {};
-let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a';
+let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a', niceWho = 'b';
 const pickI = l => Math.floor(Math.random() * l.length);
 const tipFree = () => seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
 function showTip(k, i, x) {
@@ -607,6 +607,8 @@ function showTip(k, i, x) {
   }
   if (k === 'cam') return say(text, 'wave', cam ? null : { label: 'Kamera einschalten', run: () => camera(true) });
   if (k === 'chat') return say(text, 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
+  if (k === 'walk') return stroll(x, text);
+  if (k === 'nice' && (x === 'a' || x === 'b')) { niceWho = other(x); return say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
   if (k === 'pose' && (x === 'a' || x === 'b')) { poseWho = other(x); say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
 }
 function giveTip(k, x) { const i = pickI(TIPS[k]); send({ t: 'tip', k, i, x }); showTip(k, i, x); }
@@ -618,10 +620,50 @@ function tip() {
   if (linked() && seat === 'b') return;
   if (!music && min > 1 && now - (done.on || 0) > 12 * 60000) return giveTip('on');
   if (music && mayTurn && now - radioSince > 8 * 60000) { const ids = Object.keys(STATIONS); return giveTip('swap', ids[(ids.indexOf(station) + 1) % ids.length]); }
+  if (min > 4 && now - (done.walk || 0) > 7 * 60000 && !walking) { const q = walkTarget(); if (q) return giveTip('walk', q); }
   if (linked() && min > 3 && !done.cam && !(cam && you?.cam)) return giveTip('cam');
   if (linked() && min > 5 && !done.chat && !chat.length) return giveTip('chat');
+  if (linked() && min > 6 && now - (done.nice || 0) > 9 * 60000) return giveTip('nice', niceWho);
   if (min > 10 && now - (done.pose || born) > 15 * 60000) giveTip('pose', linked() ? poseWho : seat);
 }
+// Bruno steht auf, watschelt übers Brett und rempelt eine Figur um. Nur Schau: am Spielstand ändert sich nichts.
+let walking = false;
+function walkTarget() { // am liebsten eine Figur dessen, der vorn liegt; nie der König
+  const w = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, all = G.board().flat().filter(Boolean), sum = c => all.reduce((v, p) => v + (p.color === c ? w[p.type] : 0), 0);
+  const d = sum('w') - sum('b'), c = d > 0 ? 'w' : d < 0 ? 'b' : null, l = all.filter(p => p.type !== 'k' && (!c || p.color === c));
+  return l.length ? l[pickI(l)].square : null;
+}
+const nap = ms => new Promise(r => setTimeout(r, ms));
+async function stroll(q, text) {
+  const cell = cells.find(c => c.dataset.q === q), cv = $('oktaC'), btn = $('okta');
+  if (walking || !cell || !okta || btn.hidden) return;
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return say(text, 'wave');
+  walking = true;
+  try {
+    btn.style.backgroundImage = `url(${okta.emptySeat()})`; btn.classList.add('away');
+    okta.step = 1; await nap(900);
+    const goal = () => {
+      const h = btn.getBoundingClientRect(), c = cell.getBoundingClientRect(), side = h.left + h.width / 2 < c.left ? -1 : 1; // von welcher Seite er kommt
+      return { side, x: c.left + c.width / 2 + side * (c.width * .3 + h.width * .3) - (h.left + h.width / 2), y: c.bottom - 2 - (h.top + h.height * okta.footAt()) };
+    };
+    const g = goal(), ms = Math.min(7000, Math.max(3000, Math.hypot(g.x, g.y) * 11)), to = `translate(${g.x}px,${g.y}px)`;
+    const go = async (a, b, dir) => { okta.dir = dir; okta.gait = true; const an = cv.animate([{ transform: a }, { transform: b }], { duration: ms, easing: 'linear', fill: 'forwards' }); await Promise.race([an.finished, nap(ms + 400)]); okta.gait = false; return an; };
+    const a1 = await go('none', to, -g.side);
+    await nap(350); okta.bump = true; await nap(420);
+    const pc = cell.firstElementChild, fall = -g.side * 90; // kippt von ihm weg
+    const an = pc?.animate([{ transform: 'rotate(0)' }, { transform: `rotate(${fall}deg)`, offset: .55 }, { transform: `rotate(${fall * .86}deg)`, offset: .75 }, { transform: `rotate(${fall}deg)` }], { duration: 650, easing: 'ease-in', fill: 'forwards' });
+    if (pc) { pc.style.transformOrigin = '50% 62%'; cell.style.zIndex = 3; }
+    await nap(500); okta.bump = false; say(text, 'wow'); await nap(2600);
+    okta.play('nod'); await nap(500);
+    if (an) { an.reverse(); await nap(800); an.cancel(); }
+    cell.style.zIndex = '';
+    await nap(400);
+    const a2 = await go(to, 'none', g.side); a1.cancel(); a2.cancel();
+  } catch (e) { console.warn(e); cv.getAnimations().forEach(x => x.cancel()); cell.style.zIndex = ''; }
+  okta.dir = 0; okta.gait = okta.bump = false; okta.step = 0; btn.classList.remove('away'); btn.style.backgroundImage = ''; walking = false;
+}
+$('nice').onclick = () => { $('more').close(); giveTip('nice', other(seat)); };
+$('stroll').onclick = () => { $('more').close(); const q = walkTarget(); if (q && !walking) giveTip('walk', q); };
 // Haltung: Vergleich mit der eigenen Sitzposition der ersten Sekunden. Bleibt auf dem Gerät.
 let base = null, badSince = 0, slouch = false;
 function posture(h, v) {
@@ -635,7 +677,7 @@ function posture(h, v) {
 setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=9'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=18'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }

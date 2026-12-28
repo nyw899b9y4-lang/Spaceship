@@ -42,6 +42,22 @@ export const TIPS = {
   on: ['Ganz schön still hier. Schalte mal das Jazzradio an.', 'Mit etwas Jazz denkt es sich leichter. Soll ich?'],
   swap: ['Ich drehe mal am Radio. Jetzt kommt {s}.', 'Zeit für etwas anderes. Ich schalte um auf {s}.'],
   cam: ['Ich würde euch gern sehen. Magst du deine Kamera einschalten?'],
+  nice: [
+    '{a}, mit dir am Brett ist selbst mir nicht langweilig. Das will etwas heißen.',
+    '{a}, dein Lächeln ist besser als jede Eröffnung.',
+    'Ich habe schon viele Könige gesehen. Keiner trägt die Krone so schön wie {a}.',
+    '{a}, du denkst so schön nach. Ich könnte stundenlang zusehen. Tue ich ja auch.',
+    'Kluge Züge, gute Laune, {a}. Mehr braucht ein Abend nicht.',
+    'Für {a} würde ich sogar aufstehen. Das sage ich nicht oft.',
+    '{a}, wenn du gewinnst, klatsche ich. Wenn du verlierst, auch. Nur langsamer.',
+    'Schön, dass du da bist, {a}. Der Sitzsack neben mir wäre noch frei.',
+  ],
+  walk: [
+    'Hoppla. Stand die Figur schon immer da? Ich stelle sie wieder hin.',
+    'Ups. Das war mein Bauch, nicht ich.',
+    'Kleiner Verdauungsspaziergang. Oh. Tut mir leid, kleine Figur.',
+    'Ich wollte nur mal schauen. Jetzt liegt da was. Moment.',
+  ],
   pose: [
     '{a}, setz dich mal gerade hin. Denk an deinen Physiotherapeuten.',
     '{a}, Schultern runter, Rücken lang. So wie ich. Also, anders als ich.',
