@@ -128,7 +128,7 @@ function draw() {
   else if (G.isStalemate()) t = 'Patt. Die Partie endet remis.';
   else if (G.isGameOver()) t = 'Remis.';
   else t = (G.turn() === mine() ? 'Du bist am Zug' : `${youName()} ist am Zug`) + (chk ? ', Schach!' : '');
-  $('turn').textContent = t;
+  $('turn').textContent = t.replaceAll('_', '_\u200b'); // lange Namen am Unterstrich umbrechen
   document.title = !over() && G.turn() === mine() ? '● Du bist am Zug' : 'Schach zu zweit';
 
   const h = G.history();
@@ -376,7 +376,7 @@ setInterval(() => {
 function drawNet() {
   if (!seated) return;
   const on = linked();
-  $('net').textContent = on ? (you?.vis === false ? `${youName()} hat die Seite gerade nicht im Vordergrund` : `Verbunden mit ${youName()}${direct() ? '' : ' (Mobilnetz-Weg)'}`)
+  $('net').textContent = on ? (you?.vis === false ? 'Schaut gerade woanders hin' : `Verbunden mit ${youName()}${direct() ? '' : ' (Mobilnetz-Weg)'}`)
     : !navigator.onLine ? 'Kein Internet. Deine Partie bleibt gespeichert.'
       : netErr && !peer?.open && !relays.some(c => c.connected) ? 'Verbindungsdienst nicht erreichbar. Neuer Versuch läuft.'
         : you ? `${youName()} ist nicht verbunden. Die Partie bleibt gespeichert.` : `Warte auf ${store.get('you:' + room) || 'dein Gegenüber'}`;
@@ -519,8 +519,8 @@ async function doSignal(d) {
 }
 async function play() {
   const v = $('vYou');
-  try { await v.play(); $('unmute').hidden = !v.muted; }
-  catch (e) { if (e.name === 'NotAllowedError') { v.muted = true; $('unmute').hidden = false; v.play().catch(() => {}); } }
+  try { await v.play(); drawCams(); }
+  catch (e) { if (e.name === 'NotAllowedError') { v.muted = true; drawCams(); v.play().catch(() => {}); } }
 }
 $('unmute').onclick = () => { $('vYou').muted = false; play(); };
 
@@ -534,6 +534,7 @@ function drawCams() {
   // nicht "hidden": der Ton soll auch ohne Bild laufen
   $('vYou').style.opacity = see ? 1 : 0; $('youOff').hidden = !!see;
   $('youTag').textContent = linked() && (see || you?.mic) ? youName() + (you?.mic ? ', Ton an' : '') : '';
+  $('unmute').hidden = !($('vYou').muted && you?.mic && direct()); // nur zeigen, wenn es etwas zu hören gibt
   $('askCam').hidden = !linked() || !!you?.cam || you?.vis === false;
   const txt = !linked() ? (you ? `${youName()} ist gerade nicht verbunden` : 'Lade dein Gegenüber ein') : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild kommt gleich' : `Kamera von ${youName()} ist aus`;
   if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
@@ -558,7 +559,8 @@ function say(text, act, btn) { // btn: { label, run } für Vorschläge
   if (oktaMode === 'aus' || !seated || document.hidden) return;
   hush(); const [main, sub = ''] = text.split(' || '); $('sayT').textContent = main; $('sayD').textContent = sub; $('sayD').hidden = !sub; $('say').hidden = false;
   $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); btn.run(); }; }
-  $('say').style.transform = ''; const top = $('say').getBoundingClientRect().top; if (top < 6) $('say').style.transform = `translateY(${6 - top}px)`; // kleine Handys: nie oben hinaus
+  $('say').style.transform = ''; // hochkant: lange Texte weder ins Kamerabild noch aus dem Bild ragen lassen
+  if (!matchMedia('(min-aspect-ratio:5/4)').matches) { const over = $('cams').getBoundingClientRect().bottom + 2 - $('say').getBoundingClientRect().top; if (over > 0) $('say').style.transform = `translateY(${over}px)`; }
   const ms = Math.max(btn ? 13000 : 4500, text.length * 105);
   okta?.play(act); okta?.talk(Math.max(3600, text.length * 76)); sayTimer = setTimeout(hush, ms + 600);
 }
@@ -597,6 +599,7 @@ function tellJoke() {
   send({ t: 'joke', i }); joke(i);
 }
 $('okta').onclick = tellJoke;
+$('say').onclick = e => { if (e.target.id !== 'sayB') hush(); }; // antippen schließt die Sprechblase
 setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide etwas erzählen
   if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 180000) tellJoke();
 }, 5000);
