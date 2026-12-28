@@ -124,8 +124,8 @@ function draw() {
   document.title = !over() && G.turn() === mine() ? '● Du bist am Zug' : 'Schach zu zweit';
 
   const h = G.history();
-  $('moves').innerHTML = h.map((x, i) => (i % 2 ? '' : `<i>${i / 2 + 1}.</i>`) + `<span>${san(x)}</span>`).join('');
-  $('moves').scrollTop = 1e6;
+  $('moves').innerHTML = $('movesAll').innerHTML = h.map((x, i) => (i % 2 ? '' : `<i>${i / 2 + 1}.</i>`) + `<span>${san(x)}</span>`).join('');
+  $('moves').scrollTop = $('movesAll').scrollTop = 1e6;
   $('taken').innerHTML = G.history({ verbose: true }).filter(x => x.captured)
     .map(x => piece(x.captured, x.color === 'w' ? 'b' : 'w')).join('');
 
@@ -192,6 +192,9 @@ function confirmBox(text, yes, no) {
     d.showModal();
   });
 }
+$('menu').onclick = () => $('more').showModal();
+$('close').onclick = () => $('more').close();
+for (const id of ['draw', 'resign', 'again', 'own']) $(id).addEventListener('click', () => $('more').close());
 const newGame = () => ({ n: S.n + 1, flip: !S.flip, m: [], end: null, ask: null });
 $('undo').onclick = () => change({ ask: { by: seat, kind: 'undo' } });
 $('draw').onclick = () => change({ ask: { by: seat, kind: 'draw' } });
@@ -347,7 +350,7 @@ function makePc(id) {
 async function media() {
   if (seat !== 'a' || !linked()) return;
   if (!(cam || mic || you?.cam || you?.mic)) return;
-  if (pc && (pc.connectionState === 'connected' || Date.now() - pcAt < 15000)) return;
+  if (pc && (pc.connectionState === 'connected' || Date.now() - pcAt < (pc.signalingState === 'have-local-offer' ? 3500 : 15000))) return; // unbeantwortet: bald neu anbieten
   const id = rnd(8), p = makePc(id);
   try {
     senders = { video: p.addTransceiver('video', { direction: 'sendrecv' }).sender, audio: p.addTransceiver('audio', { direction: 'sendrecv' }).sender };
@@ -390,7 +393,7 @@ function drawCams() {
   $('vYou').style.opacity = see ? 1 : 0; $('youOff').hidden = !!see;
   $('youTag').textContent = linked() ? youName() + (you?.mic ? ', Ton an' : '') : '';
   $('askCam').hidden = !linked() || !!you?.cam || you?.vis === false;
-  const txt = !linked() ? 'Hier erscheint dein Gegenüber' : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild wird verbunden' : `Kamera von ${youName()} ist aus`;
+  const txt = !linked() ? (you ? `${youName()} ist gerade nicht verbunden` : 'Lade dein Gegenüber ein') : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild wird verbunden' : `Kamera von ${youName()} ist aus`;
   if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
 }
 
@@ -414,9 +417,9 @@ addEventListener('online', drawNet); addEventListener('offline', drawNet);
 addEventListener('pagehide', () => { cam?.stop(); mic?.stop(); });
 
 // ---------- Jazzradio (jeder schaltet es für sich) ----------
-const RADIO = 'https://stream.srg-ssr.ch/m/rsj/mp3_128', RTXT = $('radioTxt').textContent;
+const RADIO = 'https://stream.srg-ssr.ch/m/rsj/mp3_128', RTXT = () => (tune ? 'Jazz läuft' : 'Jazz aus');
 let tune = null;
-const radioUi = t => { $('radio').textContent = tune ? 'Jazzradio aus' : 'Jazzradio an'; $('radio').setAttribute('aria-pressed', !!tune); $('radioTxt').textContent = t || RTXT; };
+const radioUi = t => { $('radio').setAttribute('aria-label', tune ? 'Jazzradio ausschalten' : 'Jazzradio einschalten'); $('radio').setAttribute('aria-pressed', !!tune); $('radioTxt').textContent = t || RTXT(); };
 function radioOff(t) { const a = tune; tune = null; if (a) { a.pause(); a.removeAttribute('src'); a.load(); } radioUi(t); }
 $('vol').value = store.get('vol') ?? 0.4;
 $('vol').oninput = () => { if (tune) tune.volume = +$('vol').value; store.set('vol', +$('vol').value); };
@@ -425,9 +428,9 @@ $('radio').onclick = () => {
   const a = tune = new Audio(RADIO);
   a.volume = +$('vol').value;
   if (Math.abs(a.volume - $('vol').value) > .01) $('vol').hidden = true; // iPhone und iPad: nur Gerätetasten
-  const bad = () => { if (a === tune) radioOff('Sender gerade nicht erreichbar'); };
+  const bad = () => { if (a === tune) radioOff('Kein Empfang'); };
   a.onerror = bad; a.onplaying = () => a === tune && radioUi();
-  radioUi('Sender wird geladen'); a.play().catch(bad);
+  radioUi('Lädt'); a.play().catch(bad);
 };
 
 // ---------- Neue Fassung der Seite melden ----------

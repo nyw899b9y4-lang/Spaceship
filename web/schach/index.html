@@ -22,8 +22,9 @@ button{min-height:44px;border:0;border-radius:10px;padding:8px 14px;background:v
 button.main{background:var(--hot);color:#3a0f1e}
 button:disabled{opacity:.4}
 button:focus-visible,input:focus-visible,.sq:focus-visible{outline:3px solid var(--hot);outline-offset:-2px}
-main{display:grid;gap:10px;max-width:1240px;margin:auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"cams" "board" "side"}
-#cams{grid-area:cams;display:grid;grid-template-columns:2fr 1fr;gap:8px;height:clamp(130px,25vh,240px)}
+main{display:grid;gap:8px 10px;justify-content:center}
+#game{display:contents}
+#cams{grid-area:cams;display:grid;grid-template-columns:2fr 1fr;gap:8px}
 .cam{position:relative;background:var(--deep);border-radius:12px;overflow:hidden;display:grid;place-items:center;text-align:center;padding:8px}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 #vMe{transform:scaleX(-1)}
@@ -32,7 +33,7 @@ main{display:grid;gap:10px;max-width:1240px;margin:auto;grid-template-columns:mi
 .cam .tag{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);background:#2a0a15e0;border-radius:7px;padding:2px 8px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cam .tag:empty{display:none}
 .cam .over{position:absolute;right:6px;top:6px;background:#2a0a15e0;font-size:14px;padding:4px 10px}
-#boardBox{grid-area:board;width:100%;max-width:calc(100dvh - 90px);margin:auto;align-self:start;display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto 20px}
+#boardBox{grid-area:board;width:var(--b);margin:auto;align-self:start;display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto 20px}
 #ranks,#files{display:grid;font-size:13px;color:var(--soft);place-items:center}
 #ranks{grid-template-rows:repeat(8,1fr);justify-items:start}
 #files{grid-column:2;grid-template-columns:repeat(8,1fr)}
@@ -48,7 +49,6 @@ main{display:grid;gap:10px;max-width:1240px;margin:auto;grid-template-columns:mi
 .pc{stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .pc.w{fill:#fffaf6;stroke:#3a0f1e}.pc.b{fill:#33101c;stroke:#ffe9df;stroke-width:1.3}
 #ghost{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-60%)}
-#side{grid-area:side;display:grid;gap:12px;align-content:start}
 #turn{font-size:22px;font-weight:700;line-height:1.2}
 #net{font-size:14px;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:8px}.row button{flex:1 1 auto}
@@ -62,27 +62,58 @@ fieldset label{position:relative;min-height:48px;place-items:center;align-conten
 fieldset input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%}
 fieldset label:has(:checked){background:var(--hot);color:#3a0f1e;font-weight:700}
 fieldset label:has(:focus-visible){outline:3px solid var(--ink)}
-#moves{display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;max-height:170px;overflow:auto;font-variant-numeric:tabular-nums;margin:0;font-size:16px}
-#moves i{font-style:normal;color:var(--soft)}
+#moves,#movesAll{display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;align-content:start;overflow:auto;font-variant-numeric:tabular-nums}#movesAll{max-height:30dvh}
+#moves i,#movesAll i{font-style:normal;color:var(--soft)}
 #taken{display:flex;flex-wrap:wrap;min-height:24px}#taken:not(:empty){background:var(--dark);border-radius:8px;padding:3px 10px 3px 5px;justify-self:start}#taken svg{width:24px;height:24px;margin-right:-5px}
-#vol{flex:1 1 110px;min-height:44px;margin:0;accent-color:var(--hot)}
 .small{font-size:14px;color:var(--soft)}
 dialog{border:0;border-radius:14px;background:var(--lift);color:var(--ink);padding:18px;max-width:min(380px,92vw)}
 dialog::backdrop{background:#1a050cb0}
 dialog .row{margin-top:14px}dialog .row button:not(.main){background:var(--bg)}
 #promo button{width:66px;height:66px;flex:none;background:var(--light)!important;padding:4px}
-.lobby #cams{display:none}
-.lobby main{grid-template-areas:"side" "board"}
-@media(min-width:760px) and (min-aspect-ratio:1/1){
- body{padding-block:16px}
- main,.lobby main{grid-template:auto 1fr/minmax(0,1fr) minmax(270px,34%);grid-template-areas:"board cams" "board side";column-gap:22px}
- #boardBox{margin:0 0 0 auto;max-width:calc(100dvh - 54px)}
- #cams{height:auto;grid-template-columns:1fr}
- .cam{aspect-ratio:16/10}.cam.me{aspect-ratio:auto;height:120px}
- .cam.me video{width:auto;left:auto;right:0;aspect-ratio:4/3}
- .cam.me:has(#camOff:not([hidden])){width:160px;justify-self:end}
- .lobby main{grid-template-areas:"board side" "board side"}
- .lobby #side{align-content:center}
+/* Spiel: alles auf einen Bildschirm */
+body:not(.lobby){height:100dvh;overflow:hidden;overscroll-behavior:none}
+body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh));grid-template:minmax(0,1fr) auto auto auto/auto minmax(0,1fr);grid-template-areas:"cams cams" "radio bar" "board board" "btns btns"}
+#bar{grid-area:bar;display:flex;align-items:center;gap:8px;justify-content:space-between}
+#bar #turn{font-size:19px}
+#btns{grid-area:btns;display:flex;gap:8px}#btns button{flex:1 1 auto;padding-inline:4px;font-size:15px;white-space:nowrap}
+#moves{grid-area:moves;display:none}
+#rail{grid-area:radio;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#radio{display:grid;place-items:center;gap:2px;width:64px;min-height:56px;padding:4px;border:2px solid var(--hot);background:var(--bg);color:var(--hot);font-size:13px;line-height:1.1}
+#radio svg{width:34px;height:30px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#radio .wave{display:none}
+#radio[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
+#radio[aria-pressed=true] .wave{display:inline;animation:wv 1.4s ease-in-out infinite}
+#radio[aria-pressed=true] .slash{display:none}
+@keyframes wv{50%{opacity:.25}}
+#vol{display:none;writing-mode:vertical-lr;direction:rtl;width:44px;height:clamp(90px,22dvh,170px);margin:0;accent-color:var(--hot)}
+#toast{position:fixed;z-index:5;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px;max-width:420px;margin:auto;pointer-events:none}
+#toast .box{pointer-events:auto;border:2px solid var(--hot)}
+#invite{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#invite button{font-size:15px;padding:6px 12px}
+#more{width:min(400px,92vw)}#more[open]{display:grid;gap:12px}
+/* Startseite */
+.lobby main{--b:min(100vw - 24px,100dvh - 480px,560px);grid-template-columns:minmax(0,560px)}
+.lobby #cams,.lobby #game{display:none}
+@media(max-height:740px) and (max-aspect-ratio:5/4){.lobby #boardBox{display:none}}
+@media(min-aspect-ratio:5/4){
+ body:not(.lobby) main{--r:84px;--s:290px;--b:min(100dvh - 30px,100vw - var(--r) - var(--s) - 44px);column-gap:14px;grid-template:auto auto auto minmax(0,1fr)/var(--r) var(--b) minmax(0,440px);grid-template-areas:"radio board cams" "radio board bar" "radio board btns" "radio board moves"}
+ #radio{width:84px;min-height:104px;font-size:15px;border-width:3px;border-radius:16px;align-content:center;gap:8px}
+ #radio svg{width:56px;height:50px}
+ #rail:has([aria-pressed=true]) #vol:not([hidden]){display:block}
+ #moves{display:grid}
+ #bar #turn{font-size:22px}
+ #cams{grid-template-columns:1fr}
+ .cam{aspect-ratio:16/10;max-height:38dvh;width:100%}.cam.me{aspect-ratio:auto;height:min(120px,18dvh)}
+ .cam.me:has(#camOff:not([hidden])){width:min(160px,24dvh);justify-self:end}
+ #toast{left:auto;width:min(420px,40vw)}
+ .lobby main{--b:min(100dvh - 34px,58vw);grid-template-columns:auto minmax(260px,400px);grid-template-areas:"board lobby";column-gap:28px;align-items:center}
+ .lobby #lobby{grid-area:lobby}
+}
+@media(min-aspect-ratio:5/4) and (max-height:560px){
+ body{padding-block:8px}
+ body:not(.lobby) main{--r:64px;--s:190px;--b:min(100dvh - 16px,100vw - var(--r) - var(--s) - 44px)}
+ #radio{width:64px;min-height:84px;font-size:13px}#radio svg{width:42px;height:38px}
+ #cams{grid-template-columns:2fr 1fr}.cam,.cam.me,.cam.me:has(#camOff:not([hidden])){aspect-ratio:auto;height:40dvh;max-height:none;width:auto;justify-self:stretch}
+ .lobby h1{font-size:26px}.lobby #lobby>p{display:none}.lobby #boardBox{align-self:center}.lobby #lobby{gap:8px!important}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -92,7 +123,7 @@ dialog .row{margin-top:14px}dialog .row button:not(.main){background:var(--bg)}
 <section id="cams" aria-label="Kameras">
  <div class="cam">
   <video id="vYou" playsinline autoplay></video>
-  <div id="youOff"><p id="youTxt"></p><button id="askCam">Um Kamera bitten</button></div>
+  <div id="youOff"><p id="youTxt"></p><button id="askCam">Um Kamera bitten</button><div id="invite"><button class="main" id="share">Einladung senden</button><button id="copy">Link kopieren</button></div></div>
   <span class="tag" id="youTag"></span><button class="over" id="unmute" hidden>Ton an</button>
  </div>
  <div class="cam me">
@@ -102,7 +133,6 @@ dialog .row{margin-top:14px}dialog .row button:not(.main){background:var(--bg)}
  </div>
 </section>
 <section id="boardBox" aria-label="Schachbrett"><div id="ranks" aria-hidden="true"></div><div id="board"></div><div id="files" aria-hidden="true"></div></section>
-<section id="side">
  <form id="lobby" class="side-form" style="display:grid;gap:14px">
   <h1>Schach zu zweit</h1>
   <p id="intro">Leg eine Partie an und schick den Link. Wer ihn öffnet, sitzt dir gegenüber, auf Handy, Tablet oder PC.</p>
@@ -112,24 +142,28 @@ dialog .row{margin-top:14px}dialog .row button:not(.main){background:var(--bg)}
   <button class="main" id="start">Partie anlegen</button>
   <p class="small">Die Kamera bleibt aus, bis du sie selbst einschaltest. Bild, Ton und Züge laufen verschlüsselt zwischen euren Geräten und werden nicht aufgezeichnet.</p>
  </form>
- <div id="game" hidden style="display:grid;gap:12px">
-  <div><p id="turn" aria-live="polite"></p><p id="net"></p></div>
-  <div class="box" id="invite"><h2>Link verschicken</h2><p class="small">Sobald er geöffnet wird, seid ihr verbunden.</p><div class="row"><button class="main" id="share">Einladung senden</button><button id="copy">Link kopieren</button></div></div>
-  <div class="box" id="update" hidden><p>Die Seite wurde erweitert. Deine Partie bleibt beim Neuladen erhalten.</p><button class="main" id="reload">Neu laden</button></div>
-  <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
-  <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
-  <div class="row"><button id="mic">Mikrofon an</button><button id="undo">Zug zurück</button><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div>
-  <div class="box" id="radioBox"><div class="row"><button id="radio" aria-pressed="false">Jazzradio an</button><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio"></div><p class="small" id="radioTxt">Radio Swiss Jazz, nur auf deinem Gerät zu hören</p></div>
-  <div id="taken" aria-label="Geschlagene Figuren"></div>
-  <div id="moves" aria-label="Züge"></div>
-  <p class="small">Dein Kamerabild läuft nur, solange du diese Seite im Vordergrund hast. Wechselst du weg, schaltet sich die Kamera ab und beim Zurückkommen wieder ein.</p>
-  <button id="own">Mit anderem Gerät weiterspielen</button>
+<div id="game" hidden>
+ <div id="rail">
+  <button id="radio" aria-pressed="false" aria-label="Jazzradio einschalten"><svg viewBox="0 0 48 42" aria-hidden="true"><path d="M12 14L30 4"/><rect x="5" y="14" width="30" height="23" rx="4"/><circle cx="15" cy="25.500" r="5.500"/><path d="M26 21.500h4M26 26h4M26 30.500h4"/><path class="wave" d="M40 20c2.500 3.500 2.500 8 0 11.500M44 16c4 6 4 13.500 0 19.500"/><path class="slash" d="M3 40L41 8"/></svg><span id="radioTxt">Jazz aus</span></button>
+  <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio">
  </div>
-</section>
+ <div id="bar"><div><p id="turn" aria-live="polite"></p><p id="net"></p></div><div id="taken" aria-label="Geschlagene Figuren"></div></div>
+ <div id="btns"><button id="mic">Mikrofon an</button><button id="undo">Zug zurück</button><button id="menu">Mehr</button></div>
+ <div id="moves" aria-label="Züge"></div>
+</div>
 </main>
+<div id="toast">
+ <div class="box" id="update" hidden><p>Die Seite wurde erweitert. Deine Partie bleibt beim Neuladen erhalten.</p><button class="main" id="reload">Neu laden</button></div>
+ <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
+ <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
+</div>
+<dialog id="more"><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button><button id="own">Mit anderem Gerät weiterspielen</button></div>
+ <div id="movesAll" aria-label="Alle Züge"></div>
+ <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Das Jazzradio (Radio Swiss Jazz) hörst nur du.</p>
+ <button class="main" id="close">Zurück zum Brett</button></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
-<script type="module" src="schach.js?v=2"></script>
+<script type="module" src="schach.js?v=3"></script>
 </body>
 </html>
