@@ -74,6 +74,13 @@ export const TIPS = {
   on: ['Ganz schön still hier. Schalte mal das Jazzradio an.', 'Mit etwas Jazz denkt es sich leichter. Soll ich?'],
   swap: ['Ich drehe mal am Radio. Jetzt kommt {s}.', 'Zeit für etwas anderes. Ich schalte um auf {s}.'],
   cam: ['Ich würde euch gern sehen. Magst du deine Kamera einschalten?'],
+  dance: [
+    'Achtung, Orchester! Erst die Schwarzen, dann die Weißen. Und bitte!',
+    'Alle Figuren auf die Tanzfläche. Ich dirigiere, ihr wippt.',
+    'Dieses Lied ist zu schön zum Stillstehen. Schwarz fängt an!',
+    'Meine Damen und Könige, darf ich bitten? Und eins, und zwei!',
+    '¡A bailar, piezas! Primero las negras, luego las blancas. || Auf zum Tanz, ihr Figuren! Erst die schwarzen, dann die weißen.',
+  ],
   nice: [
     '{a}, mit dir am Brett ist selbst mir nicht langweilig. Das will etwas heißen.',
     '{a}, dein Lächeln ist besser als jede Eröffnung.',

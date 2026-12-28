@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class Bruno {
   constructor(canvas) {
-    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0 }; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
+    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0 }; this.conduct = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const s = this.s = new T.Scene(), c = this.c = new T.PerspectiveCamera(28, 1, .1, 50);
@@ -66,6 +66,8 @@ export class Bruno {
       for (const j of [-1, 0, 1]) { const w = add(h, new T.ConeGeometry(.045, .26, 10), claw, j * .1, -.22, .03); w.rotation.x = Math.PI; }
       return { sh, el, h, up };
     });
+    // Taktstock in der rechten Pfote
+    const rod = this.rod = grp(this.arms[1].h, 0, -.12, .06); add(rod, new T.CylinderGeometry(.018, .035, .62, 10), light, 0, -.3, 0); add(rod, ball, gold, 0, 0, 0, .06); rod.visible = false;
     // Tasse mit Dampf, folgt der rechten Pfote
     const cup = this.cup = grp(root, 0, 0, 0);
     add(cup, new T.CylinderGeometry(.24, .19, .36, 28), cupM); add(cup, new T.CylinderGeometry(.205, .205, .02, 28), tea, 0, .175);
@@ -91,7 +93,7 @@ export class Bruno {
     if (now - this.last < 38) return;
     this.last = now;
     const beat50 = Math.floor(Date.now() / 50000); // alle 50 Sekunden, auf beiden Geräten etwa gleichzeitig
-    if (this.b50 !== undefined && beat50 !== this.b50 && !this.step && !calm && now > this.talkUntil) this.play('spin');
+    if (this.b50 !== undefined && beat50 !== this.b50 && !this.step && !this.conduct && !calm && now > this.talkUntil) this.play('spin');
     this.b50 = beat50;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     if (w !== this.w || h !== this.h) this.size(w, h);
@@ -100,8 +102,8 @@ export class Bruno {
   pose(t, now) {
     const a = (now - this.actAt) / 1000, act = a < 3.6 ? this.act : '', v = this.v, ease = (k, to, f = .09) => { v[k] = lerp(v[k], to, f); };
     // Von selbst: alle 20 Sekunden ein Schluck Tee, sonst dösen
-    const idleSip = !this.step && !act && now > this.talkUntil && t % 20 < 3;
-    ease('sip', act === 'toast' || idleSip ? 1 : 0, .07); ease('wave', act === 'wave' ? 1 : 0, .08);
+    const idleSip = !this.step && !this.conduct && !act && now > this.talkUntil && t % 20 < 3;
+    ease('sip', act === 'toast' || idleSip ? 1 : 0, .07); ease('con', this.conduct ? 1 : 0, .07); ease('wave', this.conduct || act === 'wave' ? 1 : 0, .08);
     ease('lid', act === 'wow' ? 0 : act === 'doze' ? 1 : now < this.talkUntil ? .18 : .34, .12);
     ease('tilt', act === 'doze' ? .3 : act === 'wow' ? -.06 : 0, .06); ease('nod', act === 'nod' ? Math.sin(a * 3.2) * .16 + .1 : 0, .2);
     const say = now < this.talkUntil ? Math.max(0, Math.sin(t * 9) * .6 + Math.sin(t * 5.3) * .4) : 0; ease('mouth', act === 'wow' ? .8 : say, .4);
@@ -118,7 +120,7 @@ export class Bruno {
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
     // Aufstehen und watscheln
-    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step;
+    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step; this.rod.visible = v.con > .3; if (v.con > .3) this.cup.visible = false;
     const u = v.up, st = this.gait ? Math.sin(t * 6.5) : 0;
     this.legs.forEach((o, i) => { const k = i ? 1 : -1; o.position.set(k * lerp(.72, .42, u), lerp(-1.34, -1.05, u), lerp(.7, .42, u)); o.rotation.set(lerp(1.42, Math.PI + k * st * .5, u), 0, -k * lerp(.34, .04, u)); });
     this.turn = lerp(this.turn ?? .12, this.dir ? this.dir * .95 : .12, .14);
@@ -127,8 +129,13 @@ export class Bruno {
     this.root.scale.setScalar(1 - Math.sin(sp * Math.PI) * .1); // damit beim Drehen nichts am Rand anstößt
     this.root.rotation.set(this.bump ? .12 : 0, this.turn + round, st * .075 * u); this.root.position.y = Math.abs(st) * .07 * u;
     const [l, r] = this.arms, w = v.wave, q = v.sip, mid = Math.sin(Math.PI * Math.min(1, Math.max(0, w))); // unterwegs nach vorn statt zur Seite
-    l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * 1.1); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 2, 0, lerp(.3, -2.45 + Math.sin(t * 3.4) * .2, w));
+    l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * 1.1); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 2, 0, lerp(.3, -2.45 + (this.conduct ? Math.sin(t * Math.PI * 2 / 1.2) * .34 : Math.sin(t * 3.4) * .2), w));
     r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q) + fat * .14); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));
+    const n = v.con, mc = Math.sin(Math.PI * Math.min(1, Math.max(0, n))), bt = Math.sin(t * Math.PI * 2 / 1.2);
+    if (n > .01) { // dirigieren: gespiegelt zum linken Arm, im Takt gegenläufig
+      r.sh.rotation.set(lerp(r.sh.rotation.x, -.35, n), 0, lerp(r.sh.rotation.z, .55, n) - mc * 1.1); r.el.rotation.set(lerp(r.el.rotation.x, -.25, n) - mc * 2, 0, lerp(r.el.rotation.z, 2.5 + bt * .34, n));
+      this.head.rotation.z += bt * .09 * n; this.root.position.y += Math.abs(bt) * .05 * n;
+    }
     this.root.updateMatrixWorld(true); r.h.getWorldPosition(this.p); this.root.worldToLocal(this.p);
     this.cup.position.set(this.p.x - .16, this.p.y + .12, this.p.z + .16); this.cup.rotation.set(-q * .5, 0, 0);
     this.steam.forEach((o, i) => { const u = (t * .35 + i / 3) % 1; o.position.set(Math.sin(u * 5 + i * 2) * .06, .26 + u * .5, 0); o.scale.setScalar(.035 + u * .05); o.material.opacity = .4 * (1 - u) * (1 - q); });

@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=17';
-import { JOKES, LINES, TIPS } from './sprueche.js?v=22';
+import { JOKES, LINES, TIPS } from './sprueche.js?v=23';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -97,6 +97,7 @@ function pickPromo() {
 const heads = { me: new Head(), you: new Head() };
 $('board').innerHTML = Array.from({ length: 64 }, () => '<button type="button" class="sq"></button>').join('');
 const cells = [...$('board').children];
+cells.forEach((c, i) => c.style.setProperty('--d', `${-((i % 8) * .15 + (i >> 3) * .6)}s`)); // Welle von links nach rechts
 const viewFlip = () => (room ? mine() === 'b' : false);
 const nameAt = i => { const f = i % 8, r = i >> 3; return viewFlip() ? 'hgfedcba'[f] + (r + 1) : 'abcdefgh'[f] + (8 - r); };
 
@@ -107,7 +108,7 @@ function draw() {
   $('ranks').innerHTML = [...(fl ? '12345678' : '87654321')].map(x => `<span>${x}</span>`).join('');
   cells.forEach((c, i) => {
     const q = nameAt(i), p = G.get(q);
-    c.dataset.q = q;
+    c.dataset.q = q; c.dataset.c = p ? p.color : '';
     c.className = 'sq' + (((i % 8) + (i >> 3)) % 2 ? ' d' : '')
       + (last && (last.slice(0, 2) === q || last.slice(2, 4) === q) ? ' last' : '')
       + (chk && p?.type === 'k' && p.color === G.turn() ? ' chk' : '')
@@ -602,7 +603,7 @@ setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide et
 // Platz a gibt den Takt vor, beide sehen dasselbe. Der Knopf wirkt nur auf dem eigenen Gerät.
 const born = Date.now(), done = {};
 let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a', niceWho = 'b';
-const tipFree = () => seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
+const tipFree = () => !walking && !dancing && seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
 function showTip(k, i, x) {
   const now = Date.now(), text = TIPS[k]?.[i]; if (!text) return;
   done[k] = tipAt = lastTalk = now;
@@ -617,6 +618,7 @@ function showTip(k, i, x) {
   if (k === 'cam') return say(text, 'wave', cam ? null : { label: 'Kamera einschalten', run: () => camera(true) });
   if (k === 'chat') return say(text, 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
   if (k === 'walk') return stroll(x, text);
+  if (k === 'dance') return ball(text);
   if (k === 'nice' && (x === 'a' || x === 'b')) {
     niceWho = other(x); fresh1.nice = fresh1.nice.filter(n => n !== i).concat(i); store.set('nett', fresh1.nice); // beide Geräte merken sich, was schon dran war
     return say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
@@ -631,6 +633,7 @@ function tip() {
   if (linked() && seat === 'b') return;
   if (!music && min > 1 && now - (done.on || 0) > 12 * 60000) return giveTip('on');
   if (music && mayTurn && now - radioSince > 8 * 60000) { const ids = Object.keys(STATIONS); return giveTip('swap', ids[(ids.indexOf(station) + 1) % ids.length]); }
+  if (music && now - radioSince > 25000 && now - (done.dance || 0) > 6 * 60000) return giveTip('dance');
   if (min > 4 && now - (done.walk || 0) > 7 * 60000 && !walking) { const q = walkTarget(); if (q) return giveTip('walk', q); }
   if (linked() && min > 3 && !done.cam && !(cam && you?.cam)) return giveTip('cam');
   if (linked() && min > 5 && !done.chat && !chat.length) return giveTip('chat');
@@ -644,10 +647,21 @@ function walkTarget() { // am liebsten eine Figur dessen, der vorn liegt; nie de
   const d = sum('w') - sum('b'), c = d > 0 ? 'w' : d < 0 ? 'b' : null, l = all.filter(p => p.type !== 'k' && (!c || p.color === c));
   return l.length ? l[pickI(l)].square : null;
 }
+let dancing = false;
+async function ball(text) { // Tanz in Wellen: Schwarz, Weiß, Schwarz, Weiß, alle. Züge bleiben jederzeit möglich.
+  if (dancing || walking) return;
+  dancing = true; const b = $('board');
+  try {
+    say(text, '', tune ? null : { label: `${STATIONS[station].name} dazu einschalten`, run: () => radioOn(station) });
+    if (okta) okta.conduct = true;
+    await nap(1500);
+    for (const w of ['b', 'w', 'b', 'w', 'bw']) { b.dataset.tanz = w; await nap(4800); }
+  } finally { delete b.dataset.tanz; if (okta) { okta.conduct = false; okta.play('nod'); } dancing = false; }
+}
 const nap = ms => new Promise(r => setTimeout(r, ms));
 async function stroll(q, text) {
   const cell = cells.find(c => c.dataset.q === q), cv = $('oktaC'), btn = $('okta');
-  if (walking || !cell || !okta || btn.hidden) return;
+  if (walking || dancing || !cell || !okta || btn.hidden) return;
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return say(text, 'wave');
   walking = true;
   try {
@@ -674,7 +688,8 @@ async function stroll(q, text) {
   okta.dir = 0; okta.gait = okta.bump = false; okta.step = 0; btn.classList.remove('away'); btn.style.backgroundImage = ''; walking = false;
 }
 $('nice').onclick = () => { $('more').close(); giveTip('nice', other(seat)); };
-$('stroll').onclick = () => { $('more').close(); const q = walkTarget(); if (q && !walking) giveTip('walk', q); };
+$('ball').onclick = () => { $('more').close(); if (dancing || walking) return; if (!tune) radioOn(station); giveTip('dance'); };
+$('stroll').onclick = () => { $('more').close(); const q = walkTarget(); if (q && !walking && !dancing) giveTip('walk', q); };
 // Haltung: Vergleich mit der eigenen Sitzposition der ersten Sekunden. Bleibt auf dem Gerät.
 let base = null, badSince = 0, slouch = false;
 function posture(h, v) {
@@ -688,7 +703,7 @@ function posture(h, v) {
 setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=21'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=23'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
