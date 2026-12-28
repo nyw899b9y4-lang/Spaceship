@@ -413,6 +413,29 @@ document.addEventListener('visibilitychange', visible);
 addEventListener('online', drawNet); addEventListener('offline', drawNet);
 addEventListener('pagehide', () => { cam?.stop(); mic?.stop(); });
 
+// ---------- Jazzradio (jeder schaltet es für sich) ----------
+const RADIO = 'https://stream.srg-ssr.ch/m/rsj/mp3_128', RTXT = $('radioTxt').textContent;
+let tune = null;
+const radioUi = t => { $('radio').textContent = tune ? 'Jazzradio aus' : 'Jazzradio an'; $('radio').setAttribute('aria-pressed', !!tune); $('radioTxt').textContent = t || RTXT; };
+function radioOff(t) { const a = tune; tune = null; if (a) { a.pause(); a.removeAttribute('src'); a.load(); } radioUi(t); }
+$('vol').value = store.get('vol') ?? 0.4;
+$('vol').oninput = () => { if (tune) tune.volume = +$('vol').value; store.set('vol', +$('vol').value); };
+$('radio').onclick = () => {
+  if (tune) return radioOff();
+  const a = tune = new Audio(RADIO);
+  a.volume = +$('vol').value;
+  if (Math.abs(a.volume - $('vol').value) > .01) $('vol').hidden = true; // iPhone und iPad: nur Gerätetasten
+  const bad = () => { if (a === tune) radioOff('Sender gerade nicht erreichbar'); };
+  a.onerror = bad; a.onplaying = () => a === tune && radioUi();
+  radioUi('Sender wird geladen'); a.play().catch(bad);
+};
+
+// ---------- Neue Fassung der Seite melden ----------
+const tag = async () => { try { const r = await fetch('./', { method: 'HEAD', cache: 'no-store' }); return r.ok ? r.headers.get('etag') : null; } catch { return null; } };
+let firstTag = null; tag().then(t => { firstTag = t; });
+setInterval(async () => { if (document.hidden) return; const t = await tag(); if (!t) return; if (!firstTag) firstTag = t; else if (t !== firstTag) $('update').hidden = false; }, 60000);
+$('reload').onclick = () => location.reload();
+
 // ---------- Start ----------
 function enter() {
   me.name = $('name').value.trim(); store.set('name', me.name);

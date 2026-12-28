@@ -65,6 +65,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--ink)}
 #moves{display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;max-height:170px;overflow:auto;font-variant-numeric:tabular-nums;margin:0;font-size:16px}
 #moves i{font-style:normal;color:var(--soft)}
 #taken{display:flex;flex-wrap:wrap;min-height:24px}#taken:not(:empty){background:var(--dark);border-radius:8px;padding:3px 10px 3px 5px;justify-self:start}#taken svg{width:24px;height:24px;margin-right:-5px}
+#vol{flex:1 1 110px;min-height:44px;margin:0;accent-color:var(--hot)}
 .small{font-size:14px;color:var(--soft)}
 dialog{border:0;border-radius:14px;background:var(--lift);color:var(--ink);padding:18px;max-width:min(380px,92vw)}
 dialog::backdrop{background:#1a050cb0}
@@ -114,9 +115,11 @@ dialog .row{margin-top:14px}dialog .row button:not(.main){background:var(--bg)}
  <div id="game" hidden style="display:grid;gap:12px">
   <div><p id="turn" aria-live="polite"></p><p id="net"></p></div>
   <div class="box" id="invite"><h2>Link verschicken</h2><p class="small">Sobald er geöffnet wird, seid ihr verbunden.</p><div class="row"><button class="main" id="share">Einladung senden</button><button id="copy">Link kopieren</button></div></div>
+  <div class="box" id="update" hidden><p>Die Seite wurde erweitert. Deine Partie bleibt beim Neuladen erhalten.</p><button class="main" id="reload">Neu laden</button></div>
   <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
   <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
   <div class="row"><button id="mic">Mikrofon an</button><button id="undo">Zug zurück</button><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div>
+  <div class="box" id="radioBox"><div class="row"><button id="radio" aria-pressed="false">Jazzradio an</button><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio"></div><p class="small" id="radioTxt">Radio Swiss Jazz, nur auf deinem Gerät zu hören</p></div>
   <div id="taken" aria-label="Geschlagene Figuren"></div>
   <div id="moves" aria-label="Züge"></div>
   <p class="small">Dein Kamerabild läuft nur, solange du diese Seite im Vordergrund hast. Wechselst du weg, schaltet sich die Kamera ab und beim Zurückkommen wieder ein.</p>
@@ -127,6 +130,6 @@ dialog .row{margin-top:14px}dialog .row button:not(.main){background:var(--bg)}
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
-<script type="module" src="schach.js"></script>
+<script type="module" src="schach.js?v=2"></script>
 </body>
 </html>
