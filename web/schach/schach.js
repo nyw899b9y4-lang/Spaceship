@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=4';
-import { JOKES, LINES } from './sprueche.js?v=6';
+import { JOKES, LINES, TIPS } from './sprueche.js?v=10';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -477,12 +477,13 @@ function oktaUi() {
 }
 $('oktaMode').onclick = () => { const k = Object.keys(MODES); oktaMode = k[(k.indexOf(oktaMode) + 1) % 3]; store.set('okta', oktaMode); oktaUi(); };
 function hush() { clearTimeout(sayTimer); $('say').hidden = true; okta?.hush(); if (tune) tune.volume = +$('vol').value; }
-function say(text, act) {
+function say(text, act, btn) { // btn: { label, run } für Vorschläge
   lastTalk = Date.now();
   if (oktaMode === 'aus' || !seated || document.hidden) return;
-  hush(); $('say').textContent = text; $('say').hidden = false;
-  const ms = Math.max(4500, text.length * 95);
-  okta?.play(act); okta?.talk(ms * .8); sayTimer = setTimeout(hush, ms + 600);
+  hush(); $('sayT').textContent = text; $('say').hidden = false;
+  $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); synth?.cancel(); btn.run(); }; }
+  const ms = Math.max(btn ? 13000 : 4500, text.length * 95);
+  okta?.play(act); okta?.talk(Math.max(3600, text.length * 76)); sayTimer = setTimeout(hush, ms + 600);
   if (oktaMode === 'laut' && synth) {
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.pitch = .8; u.rate = .9; u.volume = .75;
@@ -506,10 +507,16 @@ function comment(old) {
   const x = G.history({ verbose: true }).at(-1), by = colorOf('a') === x.color ? 'a' : 'b';
   if (G.isCheckmate()) return line('mate', by, 'nod');
   if (G.isGameOver()) return line('draw', by, 'nod');
+  const worth = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const lead = G.board().flat().reduce((v, p) => v + (p ? worth[p.type] * (p.color === colorOf('a') ? 1 : -1) : 0), 0);
+  const weak = Math.abs(lead) >= 3 ? (lead > 0 ? 'b' : 'a') : null, big = x.captured && x.captured !== 'p';
+  if (weak && by === weak && (G.inCheck() || big || x.promotion)) return line('cheer', weak, 'toast');
+  if (weak && by !== weak && big) return line('console', weak, 'wave');
   if (G.inCheck()) return line('check', by, 'wow');
   if (x.promotion) return line('promo', by, 'nod');
-  if (x.captured && (x.captured !== 'p' || (S.m.length + S.n) % 2)) return line(x.captured, by, x.captured === 'q' ? 'wow' : 'nod');
+  if (big || (x.captured && (S.m.length + S.n) % 2)) return line(x.captured, by, x.captured === 'q' ? 'wow' : 'nod');
   if (x.flags.includes('k') || x.flags.includes('q')) return line('castle', by, 'nod');
+  if ((S.m.length + S.n) % 4 === 0) return weak ? line('under', weak, 'wave') : line(S.m.length % 24 === 0 ? 'even' : 'quiet', by, 'nod');
 }
 let jokeAt = Math.floor(Math.random() * JOKES.length);
 function joke(i) { jokeAt = i; say(JOKES[i], ['toast', 'nod', 'wave', 'doze'][i % 4]); }
@@ -518,6 +525,25 @@ $('okta').onclick = tellJoke;
 setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide etwas erzählen
   if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 180000) tellJoke();
 }, 5000);
+// Bruno schlägt etwas vor oder dreht selbst am Radio (nur auf diesem Gerät)
+const born = Date.now(), done = {};
+let radioSince = 0, tipAt = 0, mayTurn = true;
+const oneOf = l => l[Math.floor(Math.random() * l.length)];
+function tip() {
+  if (!seated || oktaMode === 'aus' || document.hidden || over() || !$('say').hidden || document.querySelector('dialog[open]')) return;
+  const now = Date.now(), min = (now - born) / 60000;
+  if (now - lastTalk < 15000 || now - tipAt < 90000) return;
+  const tell = (k, text, act, btn) => { done[k] = now; tipAt = now; say(text, act, btn); };
+  if (!tune && min > 1 && now - (done.on || 0) > 12 * 60000) return tell('on', oneOf(TIPS.on), 'wave', { label: 'Jazz an', run: () => radioOn('jazz') });
+  if (tune && mayTurn && now - radioSince > 8 * 60000) {
+    const old = station, ids = Object.keys(STATIONS), next = ids[(ids.indexOf(old) + 1) % ids.length];
+    radioOn(next);
+    return tell('swap', oneOf(TIPS.swap).replace('{s}', STATIONS[next].name), 'toast', { label: `Zurück zu ${STATIONS[old].name}`, run: () => { mayTurn = false; radioOn(old); } });
+  }
+  if (linked() && min > 3 && !cam && !done.cam) return tell('cam', TIPS.cam[0], 'wave', { label: 'Kamera einschalten', run: () => camera(true) });
+  if (linked() && min > 5 && !chat.length && !done.chat) tell('chat', TIPS.chat[0], 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
+}
+setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
   try { const { Bruno } = await import('./bruno.js?v=9'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
@@ -573,22 +599,33 @@ document.addEventListener('visibilitychange', visible);
 addEventListener('online', drawNet); addEventListener('offline', drawNet);
 addEventListener('pagehide', () => { cam?.stop(); mic?.stop(); });
 
-// ---------- Jazzradio (jeder schaltet es für sich) ----------
-const RADIO = 'https://stream.srg-ssr.ch/m/rsj/mp3_128', RTXT = () => (tune ? 'Jazz läuft' : 'Jazz aus');
-let tune = null;
-const radioUi = t => { if (okta) okta.dancing = !!tune; $('radio').setAttribute('aria-label', tune ? 'Jazzradio ausschalten' : 'Jazzradio einschalten'); $('radio').setAttribute('aria-pressed', !!tune); $('radioTxt').textContent = t || RTXT(); };
-function radioOff(t) { const a = tune; tune = null; if (a) { a.pause(); a.removeAttribute('src'); a.load(); } radioUi(t); }
-$('vol').value = store.get('vol') ?? 0.4;
-$('vol').oninput = () => { if (tune) tune.volume = +$('vol').value; store.set('vol', +$('vol').value); };
-$('radio').onclick = () => {
-  if (tune) return radioOff();
-  const a = tune = new Audio(RADIO);
-  a.volume = +$('vol').value;
+// ---------- Radio (jeder schaltet es für sich) ----------
+const SRG = x => `https://stream.srg-ssr.ch/m/${x}/mp3_128`;
+const STATIONS = { jazz: { name: 'Jazz', url: SRG('rsj') }, klassik: { name: 'Klassik', url: SRG('rsc_de') }, pop: { name: 'Pop', url: SRG('rsp') } };
+let tune = null, station = STATIONS[store.get('sender')] ? store.get('sender') : 'jazz';
+function radioUi(t) {
+  const n = STATIONS[station].name;
+  if (okta) okta.dancing = !!tune;
+  $('radio').setAttribute('aria-label', `${n}radio ${tune ? 'ausschalten' : 'einschalten'}`); $('radio').setAttribute('aria-pressed', !!tune);
+  $('radioTxt').textContent = t || `${n} ${tune ? 'läuft' : 'aus'}`; $('chan').textContent = 'Sender wechseln';
+  for (const b of $('stations').querySelectorAll('button')) b.setAttribute('aria-pressed', !!tune && b.dataset.s === station);
+}
+function radioOff(t) { const a = tune; tune = null; if (a) { a.onerror = a.onplaying = null; a.pause(); a.removeAttribute('src'); a.load(); } radioUi(t); }
+function radioOn(id) {
+  station = id; store.set('sender', id); radioSince = Date.now();
+  const a = tune || new Audio(); tune = a; // dasselbe Element weiterverwenden: iPhone erlaubt das Umschalten sonst nicht
+  a.src = STATIONS[id].url; a.volume = +$('vol').value;
   if (Math.abs(a.volume - $('vol').value) > .01) $('vol').hidden = true; // iPhone und iPad: nur Gerätetasten
-  const bad = () => { if (a === tune) radioOff('Kein Empfang'); };
+  const bad = e => { if (a === tune && station === id && e?.name !== 'AbortError') radioOff('Kein Empfang'); };
   a.onerror = bad; a.onplaying = () => a === tune && radioUi();
   radioUi('Lädt'); a.play().catch(bad);
-};
+}
+$('vol').value = store.get('vol') ?? 0.4;
+$('vol').oninput = () => { if (tune) tune.volume = +$('vol').value; store.set('vol', +$('vol').value); };
+$('radio').onclick = () => (tune ? radioOff() : radioOn(station));
+$('chan').onclick = () => { const k = Object.keys(STATIONS); radioOn(k[(k.indexOf(station) + 1) % k.length]); };
+$('stations').append(...Object.entries(STATIONS).map(([id, x]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = id; b.textContent = x.name; b.onclick = () => (tune && station === id ? radioOff() : radioOn(id)); return b; }));
+radioUi();
 
 // ---------- Neue Fassung der Seite melden ----------
 const tag = async () => { try { const r = await fetch('./', { method: 'HEAD', cache: 'no-store' }); return r.ok ? r.headers.get('etag') : null; } catch { return null; } };

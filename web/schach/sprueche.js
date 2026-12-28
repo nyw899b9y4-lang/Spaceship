@@ -30,4 +30,17 @@ export const LINES = {
   draw: ['Remis. Alle haben recht. So mag ich das.', 'Unentschieden. Perfekt, dann streitet keiner.'],
   resign: ['Aufgegeben. Auch Ausruhen ist eine Kunst.', 'Na dann. Noch eine Runde, oder erst mal Tee?'],
   undo: ['Ich habe nichts gesehen. Ich hatte die Augen zu.', 'Zurück auf Anfang. Kein Stress.'],
+  // Bruno hält zum Schwächeren: {a} liegt hinten, {b} liegt vorn
+  under: ['Kopf hoch, {a}. Ich sitze ganz auf deiner Seite. Wörtlich.', '{b}, sei nett. {a} und ich sind heute ein Team.', 'Weniger Figuren, mehr Beinfreiheit. Gut so, {a}.', 'Ich drücke {a} alle Krallen. Es sind sechs.', '{a}, die besten Comebacks fangen genau so an.', 'Ganz ruhig, {a}. {b} wird bestimmt gleich müde. Ich kenne das.'],
+  cheer: ['Ja, {a}! Genau so. Ich wäre fast aufgestanden.', 'Ha! {a} ist wieder da. {b}, warm anziehen.', 'Das war {a}! Mein Tee ist vor Freude übergeschwappt.'],
+  console: ['He, {b}, lass {a} auch noch ein paar Figuren.', 'Autsch. {a}, komm, wir atmen einmal zusammen durch.', '{b}, musste das sein? Ich habe {a} gerade so schön beruhigt.'],
+  even: ['Ausgeglichen. Da kann ich mich gar nicht entscheiden, zu wem ich halte.', 'Alles offen. Ich lehne mich zurück. Noch weiter.'],
+  quiet: ['{a} macht es spannend. Ich blinzle extra langsam.', 'Schöner Zug, {a}. Glaube ich. Ich hatte ein Auge zu.', 'Aha. {a} hat einen Plan. Ich hatte auch mal einen.', '{b}, lass dir Zeit. Wirklich. Nimm dir ganz viel Zeit.', 'Interessant. Das hätte ich morgen auch gezogen.', '{a} schiebt, {b} grübelt, ich trinke Tee. Gute Aufteilung.'],
+};
+// Vorschläge mit Knopf, {s} = Sendername
+export const TIPS = {
+  on: ['Ganz schön still hier. Schalte mal das Jazzradio an.', 'Mit etwas Jazz denkt es sich leichter. Soll ich?'],
+  swap: ['Ich drehe mal am Radio. Jetzt kommt {s}.', 'Zeit für etwas anderes. Ich schalte um auf {s}.'],
+  cam: ['Ich würde euch gern sehen. Magst du deine Kamera einschalten?'],
+  chat: ['Ihr seid so leise. Schreib doch mal etwas Nettes in den Chat.'],
 };

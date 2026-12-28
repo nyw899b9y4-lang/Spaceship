@@ -63,7 +63,7 @@ fieldset label{position:relative;min-height:48px;place-items:center;align-conten
 fieldset input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%}
 fieldset label:has(:checked){background:var(--hot);color:#3a0f1e;font-weight:700}
 fieldset label:has(:focus-visible){outline:3px solid var(--ink)}
-#moves,#movesAll{display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;align-content:start;overflow:auto;font-variant-numeric:tabular-nums}#movesAll{max-height:30dvh}
+#moves,#movesAll{display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;align-content:start;overflow:auto;font-variant-numeric:tabular-nums}#movesAll{max-height:14dvh}
 #moves i,#movesAll i{font-style:normal;color:var(--soft)}
 #taken{display:flex;flex-wrap:wrap;min-height:24px}#taken:not(:empty){background:var(--dark);border-radius:8px;padding:3px 10px 3px 5px;justify-self:start}#taken svg{width:24px;height:24px;margin-right:-5px}
 .small{font-size:14px;color:var(--soft)}
@@ -89,6 +89,9 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 #radio[aria-pressed=true] .wave{display:inline;animation:wv 1.4s ease-in-out infinite}
 #radio[aria-pressed=true] .slash{display:none}
 @keyframes wv{50%{opacity:.25}}
+#sayB{display:block;width:100%;min-height:44px;margin-top:6px;padding:4px 8px;background:#5a1230;color:var(--ink);font-size:14px;pointer-events:auto}
+#stations button{background:var(--bg);padding-inline:4px}#stations button[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
+#chan{display:none;width:104px;min-height:32px;padding:2px 6px;font-size:13px;line-height:1.15}
 #vol{display:none;width:104px;height:28px;margin:0;accent-color:var(--hot)}
 #okta{background:none;padding:0;border-radius:14px;width:80px;height:80px;min-height:0;flex:none}
 #okta canvas{display:block;width:100%;height:100%;pointer-events:none}
@@ -126,10 +129,11 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  #rail{grid-area:radio;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px}
  #radio{width:104px;min-height:104px;font-size:15px;border-width:3px;border-radius:16px;align-content:center;gap:8px}
  #radio svg{width:56px;height:50px}
- #rail:has([aria-pressed=true]) #vol:not([hidden]){display:block}
+ #rail:has(#radio[aria-pressed=true]) :is(#vol:not([hidden]),#chan){display:block}
  #okta{width:116px;height:min(160px,26dvh)}
  #say{align-self:stretch;max-width:none;margin:0;font-size:13px;padding:8px 9px;margin-top:2px}#say::after{left:calc(50% - 6px);right:auto;top:-5px;bottom:auto}
  #chat{grid-area:moves}main:has(#chat:not([hidden])) #moves{visibility:hidden}
+ #movesAll{display:none}
  #moves{display:grid}
  #bar #turn{font-size:22px}
  #cams{grid-template-columns:1fr}
@@ -145,7 +149,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  body{padding-block:8px}
  body:not(.lobby) main{--r:84px;--s:190px;--b:min(100dvh - 16px,100vw - var(--r) - var(--s) - 44px)}
  #radio{width:64px;min-height:84px;font-size:13px}#radio svg{width:42px;height:38px}
- #rail{display:contents}#vol{display:none!important}#radio{grid-row:1/3;grid-column:1;align-self:start;justify-self:center}#okta{grid-row:2/5;grid-column:1;align-self:end;width:84px;height:min(150px,42dvh)}#say{grid-area:moves;align-self:start;font-size:15px}#say::after{display:none}
+ #rail{display:contents}#vol,#chan{display:none!important}#radio{grid-row:1/3;grid-column:1;align-self:start;justify-self:center}#okta{grid-row:2/5;grid-column:1;align-self:end;width:84px;height:min(150px,42dvh)}#say{grid-area:moves;align-self:start;font-size:15px}#say::after{display:none}
  main:has(#say:not([hidden])) #moves{visibility:hidden}
  #cams{grid-template-columns:2fr 1fr}.cam,.cam.me,.cam.me:has(#camOff:not([hidden])){aspect-ratio:auto;height:40dvh;max-height:none;width:auto;justify-self:stretch}
  .lobby h1{font-size:26px}.lobby #lobby>p{display:none}.lobby #boardBox{align-self:center}.lobby #lobby{gap:8px!important}
@@ -180,9 +184,10 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <div id="game" hidden>
  <div id="rail">
   <button id="radio" aria-pressed="false" aria-label="Jazzradio einschalten"><svg viewBox="0 0 48 42" aria-hidden="true"><path d="M12 14L30 4"/><rect x="5" y="14" width="30" height="23" rx="4"/><circle cx="15" cy="25.500" r="5.500"/><path d="M26 21.500h4M26 26h4M26 30.500h4"/><path class="wave" d="M40 20c2.500 3.500 2.500 8 0 11.500M44 16c4 6 4 13.500 0 19.500"/><path class="slash" d="M3 40L41 8"/></svg><span id="radioTxt">Jazz aus</span></button>
+  <button id="chan" aria-label="Sender wechseln"></button>
   <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio">
   <button id="okta" aria-label="Bruno, das Faultier: Witz erzählen"><canvas id="oktaC"></canvas></button>
-  <p id="say" role="status" hidden></p>
+  <div id="say" role="status" hidden><span id="sayT"></span><button id="sayB" hidden></button></div>
  </div>
  <div id="bar"><div><p id="turn" aria-live="polite"></p><p id="net"></p></div><div id="taken" aria-label="Geschlagene Figuren"></div></div>
  <div id="btns"><button id="mic">Mikro an</button><button id="undo">Zug zurück</button><button id="chatBtn" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M4 2h16a2 2 0 012 2v10a2 2 0 01-2 2h-9l-5 4v-4H4a2 2 0 01-2-2V4a2 2 0 012-2z"/></svg>Chat<b id="unread" hidden></b></button><button id="menu">Mehr</button></div>
@@ -196,15 +201,15 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
  <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
 </div>
-<dialog id="more"><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button><button id="kings"></button><button id="oktaMode"></button><button id="own">Mit anderem Gerät weiterspielen</button></div>
+<dialog id="more"><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div><fieldset id="stations"><legend>Radiosender</legend></fieldset><div class="row" style="margin:0"><button id="kings"></button><button id="oktaMode"></button><button id="own">Mit anderem Gerät weiterspielen</button></div>
  <div id="movesAll" aria-label="Alle Züge"></div>
- <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Das Jazzradio (Radio Swiss Jazz) hörst nur du.</p>
+ <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Das Radio (Radio Swiss) hörst nur du.</p>
  <button class="main" id="close">Zurück zum Brett</button></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
 <dialog id="phone"><h2>Auf anderem Gerät weiterspielen</h2><p style="margin-top:6px">Scanne den Code mit der Kamera von iPhone oder iPad. Du behältst deinen Platz, die Partie geht dort weiter.</p><div id="qr"></div><div class="row"><button class="main" id="gone">Bin drüben, hier beenden</button><button id="ownCopy">Link kopieren</button><button id="stay">Abbrechen</button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=9"></script>
+<script type="module" src="schach.js?v=10"></script>
 </body>
 </html>
