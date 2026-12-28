@@ -42,6 +42,7 @@ main{display:grid;gap:8px 10px;justify-content:center}
 .sq.d{background:var(--dark)}
 .sq.last{box-shadow:inset 0 0 0 100px #ffd16680}
 .sq.sel{box-shadow:inset 0 0 0 100px #ffd166d0}
+.sq.rat{box-shadow:inset 0 0 0 5px #2fd0c4,inset 0 0 0 100px #2fd0c466}
 .sq.chk{box-shadow:inset 0 0 0 100px #ff3b2fc0}
 .sq.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#2a0a1599}
 .sq.to.cap::after{inset:5%;background:none;border:5px solid #2a0a1599}
@@ -223,16 +224,16 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
  <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
 </div>
-<dialog id="more"><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div><fieldset id="stations"><legend>Radiosender</legend></fieldset><div class="row" style="margin:0"><button id="kings"></button><button id="brunoB">Bruno …</button><button id="own">Mit anderem Gerät weiterspielen</button></div> <div id="movesAll" aria-label="Alle Züge"></div>
+<dialog id="more"><button class="main" id="rat">Tipp von Bruno</button><label>Dein Name<input type="text" id="name2" maxlength="24" autocomplete="nickname"></label><div class="row" style="margin:0"><button id="draw">Remis anbieten</button><button id="resign">Aufgeben</button><button id="again">Neue Partie</button></div><fieldset id="stations"><legend>Radiosender</legend></fieldset><div class="row" style="margin:0"><button id="kings"></button><button id="brunoB">Bruno …</button><button id="own">Mit anderem Gerät weiterspielen</button></div> <div id="movesAll" aria-label="Alle Züge"></div>
  <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Daran merkt Bruno auch, ob du krumm sitzt. Das Radio (Radio Swiss) hörst nur du.</p>
  <button class="main" id="close">Zurück zum Brett</button></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
-<dialog id="brunoD"><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button><button type="button" id="date">Bruna treffen</button></fieldset><div class="row"><button id="oktaMode"></button><button class="main" id="brunoX">Zurück zum Brett</button></div></dialog>
+<dialog id="brunoD"><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="rat2">mir einen Tipp geben</button><button type="button" id="wie">sagen, wer vorn liegt</button><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button><button type="button" id="date">Bruna treffen</button></fieldset><div class="row"><button id="oktaMode"></button><button class="main" id="brunoX">Zurück zum Brett</button></div></dialog>
 <dialog id="phone"><h2>Auf anderem Gerät weiterspielen</h2><p style="margin-top:6px">Scanne den Code mit der Kamera von iPhone oder iPad. Du behältst deinen Platz, die Partie geht dort weiter.</p><div id="qr"></div><div class="row"><button class="main" id="gone">Bin drüben, hier beenden</button><button id="ownCopy">Link kopieren</button><button id="stay">Abbrechen</button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=28"></script>
+<script type="module" src="schach.js?v=29"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
+import { advise, judge } from './rat.js?v=29';
 import { JOKES, LINES, TIPS, ART } from './sprueche.js?v=26';
 
 const $ = id => document.getElementById(id);
@@ -94,6 +95,7 @@ function pickPromo() {
 }
 
 // ---------- Zeichnen ----------
+let hint = null; // von Bruno gezeigter Zug, gilt nur für diese Stellung
 const heads = { me: new Head(), you: new Head() };
 $('board').innerHTML = Array.from({ length: 64 }, () => '<button type="button" class="sq"></button>').join('');
 const cells = [...$('board').children];
@@ -112,7 +114,7 @@ function draw() {
     c.className = 'sq' + (((i % 8) + (i >> 3)) % 2 ? ' d' : '')
       + (last && (last.slice(0, 2) === q || last.slice(2, 4) === q) ? ' last' : '')
       + (chk && p?.type === 'k' && p.color === G.turn() ? ' chk' : '')
-      + (sel === q ? ' sel' : '') + (targets.includes(q) ? ' to' + (p ? ' cap' : '') : '');
+      + (hint?.v === S.v && (hint.from === q || hint.to === q) ? ' rat' : '') + (sel === q ? ' sel' : '') + (targets.includes(q) ? ' to' + (p ? ' cap' : '') : '');
     const hd = p?.type === 'k' && seated ? heads[p.color === mine() ? 'me' : 'you'] : null;
     const key = p ? p.type + p.color + (hd?.on ? (hd === heads.me ? 'M' : 'Y') : '') : '';
     if (c.dataset.p !== key) { c.dataset.p = key; if (hd?.on) c.replaceChildren(hd.canvas); else c.innerHTML = p ? piece(p.type, p.color) : ''; }
@@ -300,6 +302,8 @@ function onData(d) {
   else if (d.t === 'chatlog') chat.slice(-60).forEach(m => send({ t: 'chat', id: m.id, x: m.x, by: m.by, at: m.at, old: 1 }));
   else if (d.t === 'tip' && Object.hasOwn(TIPS, d.k) && Number.isInteger(d.i)) showTip(d.k, d.i, d.x);
   else if (d.t === 'keep') mayTurn = false;
+  else if (d.t === 'rat') say(`${youName()} hat mich gerade um Rat gefragt. Du darfst mich auch fragen, ich bin käuflich. Mit Kuchen.`, 'nod');
+  else if (d.t === 'lage' && Number.isFinite(d.cp)) sayLage(d.cp, Number.isInteger(d.mate) ? d.mate : null);
   else if (d.t === 'joke' && Number.isInteger(d.i) && JOKES[d.i]) joke(d.i);
   else if (d.t === 'please' && !cam) {
     confirmBox(`${youName()} möchte dich beim Spielen sehen. Dein Kopf erscheint dann auch als Comic-König auf dem Brett. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
@@ -563,7 +567,7 @@ function say(text, act, btn) { // btn: { label, run } für Vorschläge
   $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); btn.run(); }; }
   $('say').style.transform = ''; // hochkant: lange Texte weder ins Kamerabild noch aus dem Bild ragen lassen
   if (!matchMedia('(min-aspect-ratio:5/4)').matches) { const over = $('cams').getBoundingClientRect().bottom + 2 - $('say').getBoundingClientRect().top; if (over > 0) $('say').style.transform = `translateY(${over}px)`; }
-  const ms = Math.max(btn ? 13000 : 4500, text.length * 105);
+  const ms = btn?.ms || Math.max(btn ? 13000 : 4500, text.length * 105);
   okta?.play(act); okta?.talk(Math.max(3600, text.length * 76)); sayTimer = setTimeout(hush, ms + 600);
 }
 const nameOf = s => (s === seat ? me.name || (seat === 'a' ? 'Spieler eins' : 'Spieler zwei') : you?.name || store.get('you:' + room) || (seat === 'a' ? 'Spieler zwei' : 'Spieler eins'));
@@ -609,7 +613,7 @@ setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide et
 // Platz a gibt den Takt vor, beide sehen dasselbe. Der Knopf wirkt nur auf dem eigenen Gerät.
 const born = Date.now(), done = {};
 let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a', niceWho = 'b';
-const tipFree = () => !walking && !dancing && seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
+const tipFree = () => !thinking && !walking && !dancing && seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
 function showTip(k, i, x) {
   const now = Date.now(), text = TIPS[k]?.[i]; if (!text) return;
   done[k] = tipAt = lastTalk = now;
@@ -770,6 +774,29 @@ function hearts(cell, side) {
   }
 }
 $('date').onclick = () => { $('brunoD').close(); const q = freeCell(); if (q && !walking && !dancing) giveTip('bruna', q); };
+// Schachrat. Der Tipp erscheint nur beim Fragenden, das Gegenüber erfährt aber, dass gefragt wurde.
+let thinking = false;
+async function rat() {
+  for (const d of ['more', 'brunoD']) $(d).close();
+  if (thinking || !seated) return;
+  if (over()) return say('Die Partie ist vorbei. Mein Rat: Tee.', 'nod', { label: 'Alles klar', ms: 6000, run() {} });
+  if (G.turn() !== mine()) return say(`Gerade ist ${youName()} am Zug. Frag mich, sobald du dran bist, dann schaue ich genau hin.`, 'nod', { label: 'Alles klar', ms: 7000, run() {} });
+  thinking = true; const v = S.v; say('Moment. Ich denke. Das dauert bei mir immer etwas.', 'doze', { label: 'Psst', ms: 20000, run() {} });
+  try {
+    const a = await advise(G.fen(), youName()); if (S.v !== v) return hush();
+    send({ t: 'rat' });
+    say(a.first, 'nod', { label: 'Zug zeigen', ms: 40000, run: () => { if (S.v !== v) return; hint = { v, from: a.from, to: a.to }; draw(); say(a.full, 'wave', { label: 'Danke, Bruno', ms: 30000, run() {} }); } });
+  } catch (e) { console.warn(e); say('Mein Kopf streikt gerade. Frag mich gleich noch einmal.', 'doze'); } finally { thinking = false; }
+}
+function sayLage(cp, mate) { // cp aus Sicht von Weiß; beide lesen dasselbe
+  const w = nameOf(colorOf('a') === 'w' ? 'a' : 'b'), b = nameOf(colorOf('a') === 'w' ? 'b' : 'a'), x = cp > 0 ? w : b, y = cp > 0 ? b : w, n = Math.abs(cp);
+  say(mate ? `${x} kann in ${Math.abs(mate)} ${Math.abs(mate) === 1 ? 'Zug' : 'Zügen'} mattsetzen. ${y}, jetzt sehr genau hinschauen.` : n <= 80 ? 'Völlig ausgeglichen. Keiner von euch darf jetzt einschlafen. Ich schon.' : n <= 250 ? `${x} steht etwas besser. ${y}, das holst du locker auf.` : n <= 600 ? `${x} steht klar besser. ${y}, ich bin bei dir. Eine gute Idee reicht.` : `${x} steht auf Gewinn. ${y}, jeder macht mal Fehler, auch ${x}. Dranbleiben!`, 'nod', { label: 'Aha', ms: 12000, run() {} });
+}
+async function wieStehts() {
+  $('brunoD').close(); if (thinking || over()) return; thinking = true;
+  try { const r = await judge(G.fen()); send({ t: 'lage', cp: r.cp, mate: r.mate }); sayLage(r.cp, r.mate); } catch (e) { console.warn(e); } finally { thinking = false; }
+}
+$('rat').onclick = $('rat2').onclick = rat; $('wie').onclick = wieStehts;
 $('mal').onclick = () => { $('brunoD').close(); if (!walking && !dancing) giveTip('paint', newColors()); };
 $('nice').onclick = () => { $('brunoD').close(); giveTip('nice', other(seat)); };
 $('ball').onclick = () => { $('brunoD').close(); if (dancing || walking) return; if (!tune) radioOn(station); giveTip('dance'); };
