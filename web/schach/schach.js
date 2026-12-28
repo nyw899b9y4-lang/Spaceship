@@ -56,14 +56,14 @@ function change(patch) {
   S = { ...S, ...patch, v: S.v + 1 };
   G = replay(S.m); sel = null; comment(old);
   store.set('p:' + room, S);
-  send({ t: 'state', s: S });
+  send({ t: 'state', s: S }); relaySend('stand', { t: 'state', s: S }, true);
   draw();
 }
-function receive(raw) {
+function receive(raw, quiet) {
   const r = valid(raw);
   if (!r) return;
   const a = JSON.stringify(r.s), b = JSON.stringify(S);
-  if (r.s.v < S.v || (r.s.v === S.v && a < b)) return send({ t: 'state', s: S });
+  if (r.s.v < S.v || (r.s.v === S.v && a < b)) return quiet ? undefined : send({ t: 'state', s: S });
   if (a === b) return;
   const old = S;
   S = r.s; G = r.g; sel = null; comment(old);
@@ -237,15 +237,16 @@ $('own').onclick = () => {
 };
 $('ownCopy').onclick = () => copy($('ownCopy'), linkFor(seat));
 $('stay').onclick = () => $('phone').close();
-$('gone').onclick = () => { conn?.close(); peer?.destroy(); location.replace(location.href.split('#')[0].split('?')[0] + '?neu=' + Date.now()); };
+$('gone').onclick = () => { conn?.close(); relays.forEach(c => c.end(true)); peer?.destroy(); location.replace(location.href.split('#')[0].split('?')[0] + '?neu=' + Date.now()); };
 $('swap').onclick = () => { location.hash = room + '-' + other(seat); };
 
 // ---------- Verbindung ----------
 let peer = null, conn = null, dials = [], slot = 0, heard = 0, netErr = '';
 const pid = (s, i) => `schachzuzweit-${room}-${s}${i}`;
 const token = store.get('token') || rnd(20); store.set('token', token);
-const linked = () => !!conn?.open;
-function send(x) { if (linked()) { try { conn.send(x); } catch { /* wird neu verbunden */ } } }
+const direct = () => !!conn?.open; // Gerät zu Gerät
+const linked = () => direct() || relayUp(); // oder über den Ersatzweg
+function send(x) { if (direct()) { try { conn.send(x); } catch { /* wird neu verbunden */ } } else relaySend('live', x); }
 const status = () => send({ t: 'hi', name: me.name, cam: !!cam, mic: !!mic, r: !!tune, vis: !document.hidden, v: S.v });
 
 function openPeer() {
@@ -260,14 +261,14 @@ function openPeer() {
   });
 }
 function dial() { // nur Platz b wählt, damit es genau eine Verbindung gibt
-  if (!peer?.open || linked()) return;
+  if (!peer?.open || direct()) return;
   dials.forEach(c => c.close());
   dials = [0, 1, 2].map(i => peer.connect(pid('a', i), { reliable: true, serialization: 'json' })).filter(Boolean);
   dials.forEach(wire);
 }
 function wire(c) {
   const ready = () => {
-    if (conn && conn !== c && linked() && conn.peer !== c.peer && Date.now() - heard < 9000) { c.close(); return; }
+    if (conn && conn !== c && direct() && conn.peer !== c.peer && Date.now() - heard < 9000) { c.close(); return; }
     if (conn && conn !== c) conn.close();
     conn = c; heard = Date.now(); dials.filter(x => x !== c).forEach(x => x.close()); dials = [];
     endMedia(); status(); send({ t: 'state', s: S }); chatSync(); draw(); drawCams();
@@ -284,9 +285,12 @@ function onData(d) {
   else if (d.t === 'hi') {
     you = { name: String(d.name || '').slice(0, 24), cam: !!d.cam, mic: !!d.mic, r: !!d.r, vis: d.vis !== false };
     if (you.name) store.set('you:' + room, you.name);
+    if (!you.cam) stillUrl('');
     if (d.v !== S.v) send({ t: 'state', s: S });
+    chat.filter(m => m.by === seat && !m.ok && Date.now() - m.at > 5000).forEach(chatSend); // unterwegs Verlorenes noch einmal
     draw(); drawCams(); media();
   } else if (d.t === 'rtc') signal(d);
+  else if (d.t === 'still') { if (typeof d.u === 'string' && d.u.length < 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.u) && you?.cam) { stillUrl(d.u); drawCams(); } }
   else if (d.t === 'chat') chatIn(d);
   else if (d.t === 'got') { const m = chat.find(x => x.id === d.id); if (m && !m.ok) { m.ok = true; chatSave(); chatDraw(); } }
   else if (d.t === 'chatlog') chat.slice(-60).forEach(m => send({ t: 'chat', id: m.id, x: m.x, by: m.by, at: m.at, old: 1 }));
@@ -299,20 +303,77 @@ function onData(d) {
 }
 setInterval(() => {
   if (!seated || document.hidden) return;
-  if (conn && Date.now() - heard > 14000) lost();
-  if (linked()) return status();
+  if (conn && Date.now() - heard > 10000) lost();
+  status(); relayWatch();
+  if (direct()) { fails = 0; return; }
   if (!peer || peer.destroyed) openPeer();
   else if (peer.disconnected) { try { peer.reconnect(); } catch { openPeer(); } }
-  else if (seat === 'b' && tick++ % 2 === 0) dial();
+  else if (seat === 'b' && tick++ % (fails > 5 ? 10 : 2) === 0) { fails++; dial(); } // später seltener: schont den Akku
 }, 4000);
-let tick = 1;
+let tick = 1, fails = 0;
+
+// ---------- Ersatzweg für Zug, Mobilfunk und strenge Netze ----------
+// Geht über zwei öffentliche MQTT-Vermittler. Alles ist mit einem Schlüssel aus dem Partie-Link verschlüsselt (AES-GCM).
+// Der letzte Spielstand bleibt dort verschlüsselt liegen, damit man auch nacheinander ziehen kann.
+const RELAYS = window.SCHACH_RELAYS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const myId = rnd(10), seenIds = new Set();
+let relays = [], rKey = null, rTopic = '', rHeard = 0, rWas = false, outQ = Promise.resolve(), inQ = Promise.resolve();
+const relayUp = () => Date.now() - rHeard < 14000;
+async function relayOpen() {
+  if (relays.length || !window.mqtt) return;
+  const enc = new TextEncoder(), h = x => crypto.subtle.digest('SHA-256', enc.encode(x));
+  rKey = await crypto.subtle.importKey('raw', await h('schach-schluessel:' + room), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  rTopic = 'sz2/' + [...new Uint8Array(await h('schach-thema:' + room))].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  relays = RELAYS.map((url, i) => {
+    const c = mqtt.connect(url, { clientId: 'sz' + myId + i, clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 9000, queueQoSZero: false });
+    c.on('connect', () => {
+      c.subscribe([`${rTopic}/${other(seat)}/live`, `${rTopic}/${other(seat)}/stand`, `${rTopic}/${seat}/stand`], () => { status(); if (S.v) relaySend('stand', { t: 'state', s: S }, true); });
+      drawNet();
+    });
+    c.on('message', (topic, buf, pk) => { inQ = inQ.then(() => relayIn(topic, buf, pk.retain)).catch(() => {}); });
+    c.on('error', () => {});
+    return c;
+  });
+}
+function relaySend(kind, x, retain = false) {
+  if (!relays.some(c => c.connected)) return;
+  const text = JSON.stringify({ i: rnd(12), f: myId, x });
+  outQ = outQ.then(async () => {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, rKey, new TextEncoder().encode(text)));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+    for (const c of relays) if (c.connected) c.publish(`${rTopic}/${seat}/${kind}`, out, { qos: 0, retain });
+  }).catch(e => console.warn(e));
+}
+async function relayIn(topic, buf, retained) {
+  const b = new Uint8Array(buf), m = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, rKey, b.slice(12))));
+  if (m.f === myId || seenIds.has(m.i)) return;
+  seenIds.add(m.i); if (seenIds.size > 500) seenIds.delete(seenIds.values().next().value);
+  if (topic.endsWith('/stand')) { if (m.x?.t === 'state') receive(m.x.s, true); return; } // liegt evtl. schon länger: kein Lebenszeichen
+  if (retained) return;
+  const was = linked(); rHeard = Date.now();
+  if (!was) { rWas = true; status(); chatSync(); }
+  onData(m.x);
+}
+function relayWatch() { if (rWas && !relayUp()) { rWas = false; if (!direct()) { you = you && { ...you, cam: false, mic: false }; stillUrl(''); drawNet(); drawCams(); } } }
+
+// Ohne Direktverbindung kein Video: dann alle paar Sekunden ein kleines, verschlüsseltes Standbild
+const stillC = document.createElement('canvas');
+function stillUrl(u) { const i = $('stillYou'); if (u) i.src = u; else i.removeAttribute('src'); i.hidden = !u; }
+setInterval(() => {
+  if (direct()) { if (!$('stillYou').hidden && pc?.connectionState === 'connected') stillUrl(''); return; }
+  if (!seated || document.hidden || !cam || !relayUp() || you?.vis === false) return;
+  const v = $('vMe'); if (!v.videoWidth) return;
+  stillC.width = 200; stillC.height = Math.round(200 * v.videoHeight / v.videoWidth);
+  stillC.getContext('2d').drawImage(v, 0, 0, stillC.width, stillC.height);
+  send({ t: 'still', u: stillC.toDataURL('image/jpeg', .5) });
+}, 2500);
 
 function drawNet() {
   if (!seated) return;
   const on = linked();
-  $('net').textContent = on ? (you?.vis === false ? `${youName()} hat die Seite gerade nicht im Vordergrund` : `Verbunden mit ${youName()}`)
+  $('net').textContent = on ? (you?.vis === false ? `${youName()} hat die Seite gerade nicht im Vordergrund` : `Verbunden mit ${youName()}${direct() ? '' : ' (Mobilnetz-Weg)'}`)
     : !navigator.onLine ? 'Kein Internet. Deine Partie bleibt gespeichert.'
-      : netErr && !peer?.open ? 'Verbindungsdienst nicht erreichbar. Neuer Versuch läuft.'
+      : netErr && !peer?.open && !relays.some(c => c.connected) ? 'Verbindungsdienst nicht erreichbar. Neuer Versuch läuft.'
         : you ? `${youName()} ist nicht verbunden. Die Partie bleibt gespeichert.` : `Warte auf ${store.get('you:' + room) || 'dein Gegenüber'}`;
   $('invite').hidden = on || !!you;
   $('twice').hidden = on || !(slot > 0 && peer?.open);
@@ -422,7 +483,7 @@ function makePc(id) {
 }
 // Platz a baut die Bildverbindung auf, sobald eine Seite Kamera oder Mikrofon einschaltet
 async function media() {
-  if (seat !== 'a' || !linked()) return;
+  if (seat !== 'a' || !direct()) return;
   if (!(cam || mic || you?.cam || you?.mic)) return;
   if (pc && (pc.connectionState === 'connected' || Date.now() - pcAt < (pc.signalingState === 'have-local-offer' ? 3500 : 15000))) return; // unbeantwortet: bald neu anbieten
   const id = rnd(8), p = makePc(id);
@@ -464,12 +525,12 @@ function drawCams() {
   if (v.srcObject?.getTracks()[0] !== (cam || undefined)) v.srcObject = cam ? new MediaStream([cam]) : null;
   v.hidden = $('camOff').hidden = !cam; $('meOff').hidden = !!cam;
   $('mic').textContent = mic ? 'Mikro aus' : 'Mikro an';
-  const see = linked() && you?.cam && pc?.connectionState === 'connected';
+  const still = linked() && you?.cam && !$('stillYou').hidden, see = still || (direct() && you?.cam && pc?.connectionState === 'connected');
   // nicht "hidden": der Ton soll auch ohne Bild laufen
   $('vYou').style.opacity = see ? 1 : 0; $('youOff').hidden = !!see;
   $('youTag').textContent = linked() && (see || you?.mic) ? youName() + (you?.mic ? ', Ton an' : '') : '';
   $('askCam').hidden = !linked() || !!you?.cam || you?.vis === false;
-  const txt = !linked() ? (you ? `${youName()} ist gerade nicht verbunden` : 'Lade dein Gegenüber ein') : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild wird verbunden' : `Kamera von ${youName()} ist aus`;
+  const txt = !linked() ? (you ? `${youName()} ist gerade nicht verbunden` : 'Lade dein Gegenüber ein') : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild kommt gleich' : `Kamera von ${youName()} ist aus`;
   if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
 }
 
@@ -581,7 +642,7 @@ let kings = store.get('kings') !== false, kingsBad = false;
 const kingsUi = () => { $('kings').textContent = kings ? 'Gesichter als Könige: an' : 'Gesichter als Könige: aus'; };
 $('kings').onclick = () => { kings = !kings; store.set('kings', kings); kingsUi(); };
 kingsUi();
-const source = { me: () => cam && $('vMe'), you: () => linked() && you?.cam && pc?.connectionState === 'connected' && $('vYou') };
+const source = { me: () => cam && $('vMe'), you: () => direct() && you?.cam && pc?.connectionState === 'connected' && $('vYou') };
 async function kingLoop() {
   let pause = 300;
   try {
@@ -617,6 +678,7 @@ async function visible() {
   }
   try { lock = await navigator.wakeLock?.request('screen'); } catch { /* nicht nötig */ }
   if (!peer || peer.destroyed) openPeer(); else if (peer.disconnected) { try { peer.reconnect(); } catch { openPeer(); } }
+  relays.forEach(c => { if (!c.connected) c.reconnect(); });
   status();
   if (wantCam) await camera(true);
   if (wantMic) await micro(true);
@@ -666,7 +728,7 @@ function enter() {
   store.set('in:' + room + seat, 1); seated = true;
   const c = store.get('c:' + room); chat = Array.isArray(c) ? c : []; chatDraw();
   document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
-  openPeer(); draw(); drawCams(); visible(); wakeOkta();
+  openPeer(); draw(); drawCams(); visible(); wakeOkta(); relayOpen();
 }
 $('lobby').onsubmit = e => {
   e.preventDefault();

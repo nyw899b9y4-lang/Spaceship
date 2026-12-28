@@ -26,7 +26,7 @@ main{display:grid;gap:8px 10px;justify-content:center}
 #game{display:contents}
 #cams{grid-area:cams;display:grid;grid-template-columns:2fr 1fr;gap:8px}
 .cam{position:relative;background:var(--deep);border-radius:12px;overflow:hidden;display:grid;place-items:center;text-align:center;padding:8px}
-.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cam video,.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 #vMe{transform:scaleX(-1)}
 .cam p{font-size:14px;color:var(--soft);margin-bottom:6px}
 .cam>div{max-width:300px}
@@ -161,7 +161,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <main>
 <section id="cams" aria-label="Kameras">
  <div class="cam">
-  <video id="vYou" playsinline autoplay></video>
+  <video id="vYou" playsinline autoplay></video><img id="stillYou" alt="" hidden>
   <div id="youOff"><p id="youTxt"></p><button id="askCam">Um Kamera bitten</button><div id="invite"><button class="main" id="share">Einladung senden</button><button id="copy">Link kopieren</button></div></div>
   <span class="tag" id="youTag"></span><button class="over" id="unmute" hidden>Ton an</button>
  </div>
@@ -179,7 +179,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
   <fieldset id="colors"><legend>Du spielst</legend>
    <label><input type="radio" name="c" value="a" checked>Weiß</label><label><input type="radio" name="c" value="b">Schwarz</label><label><input type="radio" name="c" value="r">Zufall</label></fieldset>
   <button class="main" id="start">Partie anlegen</button>
-  <p class="small">Die Kamera bleibt aus, bis du sie selbst einschaltest. Dann wird dein Gesicht auch zum Comic-König auf dem Brett. Bild, Ton und Züge laufen verschlüsselt zwischen euren Geräten und werden nicht aufgezeichnet.</p>
+  <p class="small">Die Kamera bleibt aus, bis du sie selbst einschaltest. Dann wird dein Gesicht auch zum Comic-König auf dem Brett. Alles wird verschlüsselt übertragen und nicht aufgezeichnet.</p>
  </form>
 <div id="game" hidden>
  <div id="rail">
@@ -209,7 +209,8 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <dialog id="phone"><h2>Auf anderem Gerät weiterspielen</h2><p style="margin-top:6px">Scanne den Code mit der Kamera von iPhone oder iPad. Du behältst deinen Platz, die Partie geht dort weiter.</p><div id="qr"></div><div class="row"><button class="main" id="gone">Bin drüben, hier beenden</button><button id="ownCopy">Link kopieren</button><button id="stay">Abbrechen</button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
+<script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=13"></script>
+<script type="module" src="schach.js?v=14"></script>
 </body>
 </html>
