@@ -89,6 +89,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 #radio[aria-pressed=true] .wave{display:inline;animation:wv 1.4s ease-in-out infinite}
 #radio[aria-pressed=true] .slash{display:none}
 @keyframes wv{50%{opacity:.25}}
+#sayD{display:block;margin-top:4px;font-size:13px;font-weight:500;color:#7a3b50}
 #sayB{display:block;width:100%;min-height:44px;margin-top:6px;padding:4px 8px;background:#5a1230;color:var(--ink);font-size:14px;pointer-events:auto}
 #stations button{background:var(--bg);padding-inline:4px}#stations button[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
 #chan{display:none;width:104px;min-height:32px;padding:2px 6px;font-size:13px;line-height:1.15}
@@ -188,7 +189,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
   <button id="chan" aria-label="Sender wechseln"></button>
   <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio">
   <button id="okta" aria-label="Bruno, das Faultier: Witz erzählen"><canvas id="oktaC"></canvas></button>
-  <div id="say" role="status" hidden><span id="sayT"></span><button id="sayB" hidden></button></div>
+  <div id="say" role="status" hidden><span id="sayT"></span><small id="sayD" hidden></small><button id="sayB" hidden></button></div>
  </div>
  <div id="bar"><div><p id="turn" aria-live="polite"></p><p id="net"></p></div><div id="taken" aria-label="Geschlagene Figuren"></div></div>
  <div id="btns"><button id="mic">Mikro an</button><button id="undo">Zug zurück</button><button id="chatBtn" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M4 2h16a2 2 0 012 2v10a2 2 0 01-2 2h-9l-5 4v-4H4a2 2 0 01-2-2V4a2 2 0 012-2z"/></svg>Chat<b id="unread" hidden></b></button><button id="menu">Mehr</button></div>
@@ -212,6 +213,6 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=18"></script>
+<script type="module" src="schach.js?v=19"></script>
 </body>
 </html>

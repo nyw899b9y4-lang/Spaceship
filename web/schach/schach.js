@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=17';
-import { JOKES, LINES, TIPS } from './sprueche.js?v=18';
+import { JOKES, LINES, TIPS } from './sprueche.js?v=19';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -538,6 +538,9 @@ function drawCams() {
 }
 
 // ---------- Bruno, das Faultier ----------
+const pickI = l => Math.floor(Math.random() * l.length);
+const fresh1 = {}; // auch Vorschläge und Komplimente nicht gleich wiederholen
+function pickNew(k, l) { let f = (fresh1[k] ||= []); if (f.length >= l.length) f = fresh1[k] = f.slice(-1); const left = l.map((_, i) => i).filter(i => !f.includes(i)), i = left.length ? left[pickI(left)] : 0; f.push(i); return i; }
 // Sprüche ergeben sich aus dem Spielstand, darum hören beide dasselbe.
 let okta = null, oktaMode = store.get('okta') === 'aus' ? 'aus' : 'an', sayTimer = 0, lastTalk = Date.now();
 const MODES = { an: 'Bruno: an', aus: 'Bruno: aus' }; // Bruno schreibt nur, er spricht nicht
@@ -551,7 +554,7 @@ function hush() { clearTimeout(sayTimer); $('say').hidden = true; okta?.hush(); 
 function say(text, act, btn) { // btn: { label, run } für Vorschläge
   lastTalk = Date.now();
   if (oktaMode === 'aus' || !seated || document.hidden) return;
-  hush(); $('sayT').textContent = text; $('say').hidden = false;
+  hush(); const [main, sub = ''] = text.split(' || '); $('sayT').textContent = main; $('sayD').textContent = sub; $('sayD').hidden = !sub; $('say').hidden = false;
   $('sayB').hidden = !btn; if (btn) { $('sayB').textContent = btn.label; $('sayB').onclick = () => { hush(); btn.run(); }; }
   const ms = Math.max(btn ? 13000 : 4500, text.length * 105);
   okta?.play(act); okta?.talk(Math.max(3600, text.length * 76)); sayTimer = setTimeout(hush, ms + 600);
@@ -581,9 +584,15 @@ function comment(old) {
   if (x.flags.includes('k') || x.flags.includes('q')) return line('castle', by, 'nod');
   if ((S.m.length + S.n) % 4 === 0) return weak ? line('under', weak, 'wave') : line(S.m.length % 24 === 0 ? 'even' : 'quiet', by, 'nod');
 }
-let jokeAt = Math.floor(Math.random() * JOKES.length);
-function joke(i) { jokeAt = i; say(JOKES[i], ['toast', 'nod', 'wave', 'doze'][i % 4]); }
-function tellJoke() { const i = (jokeAt + 1) % JOKES.length; send({ t: 'joke', i }); joke(i); }
+// Jeder Witz kommt nur einmal, bis alle dran waren. Beide Geräte merken sich dieselben. Jeder vierte ist spanisch.
+let told = (store.get('witze') || []).filter(i => JOKES[i]);
+function joke(i) { told = told.filter(x => x !== i).concat(i); store.set('witze', told); say(JOKES[i], ['toast', 'nod', 'wave', 'doze'][i % 4]); }
+function tellJoke() {
+  if (told.length >= JOKES.length) told = told.slice(-12); // von vorn, aber die letzten noch nicht wieder
+  const left = JOKES.map((_, i) => i).filter(i => !told.includes(i)), es = left.filter(i => JOKES[i].includes(' || ')), de = left.filter(i => !es.includes(i));
+  const pool = (told.length % 4 === 1 && es.length) || !de.length ? es : de, i = pool[pickI(pool)];
+  send({ t: 'joke', i }); joke(i);
+}
 $('okta').onclick = tellJoke;
 setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide etwas erzählen
   if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 180000) tellJoke();
@@ -592,7 +601,6 @@ setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide et
 // Platz a gibt den Takt vor, beide sehen dasselbe. Der Knopf wirkt nur auf dem eigenen Gerät.
 const born = Date.now(), done = {};
 let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a', niceWho = 'b';
-const pickI = l => Math.floor(Math.random() * l.length);
 const tipFree = () => seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
 function showTip(k, i, x) {
   const now = Date.now(), text = TIPS[k]?.[i]; if (!text) return;
@@ -611,7 +619,7 @@ function showTip(k, i, x) {
   if (k === 'nice' && (x === 'a' || x === 'b')) { niceWho = other(x); return say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
   if (k === 'pose' && (x === 'a' || x === 'b')) { poseWho = other(x); say(text.replaceAll('{a}', () => nameOf(x)), 'wave'); }
 }
-function giveTip(k, x) { const i = pickI(TIPS[k]); send({ t: 'tip', k, i, x }); showTip(k, i, x); }
+function giveTip(k, x) { const i = pickNew(k, TIPS[k]); send({ t: 'tip', k, i, x }); showTip(k, i, x); }
 function tip() {
   const now = Date.now(), min = (now - born) / 60000, music = !!tune || !!(linked() && you?.r);
   if (!music) radioSince = 0; else if (!radioSince) radioSince = now;
