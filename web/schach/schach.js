@@ -2,6 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=4';
+import { JOKES, LINES } from './sprueche.js?v=5';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -33,7 +34,7 @@ let me = { name: store.get('name') || '' }, you = null;
 const other = s => (s === 'a' ? 'b' : 'a');
 const colorOf = s => ((s === 'a') !== S.flip ? 'w' : 'b');
 const mine = () => colorOf(seat);
-const youName = () => you?.name || 'Gegenüber';
+const youName = () => you?.name || (room && store.get('you:' + room)) || 'Gegenüber';
 
 function replay(m) {
   const g = new Chess();
@@ -51,8 +52,9 @@ function valid(s) {
   } catch { return null; }
 }
 function change(patch) {
+  const old = S;
   S = { ...S, ...patch, v: S.v + 1 };
-  G = replay(S.m); sel = null;
+  G = replay(S.m); sel = null; comment(old);
   store.set('p:' + room, S);
   send({ t: 'state', s: S });
   draw();
@@ -63,7 +65,8 @@ function receive(raw) {
   const a = JSON.stringify(r.s), b = JSON.stringify(S);
   if (r.s.v < S.v || (r.s.v === S.v && a < b)) return send({ t: 'state', s: S });
   if (a === b) return;
-  S = r.s; G = r.g; sel = null;
+  const old = S;
+  S = r.s; G = r.g; sel = null; comment(old);
   store.set('p:' + room, S);
   draw();
 }
@@ -197,7 +200,8 @@ function confirmBox(text, yes, no) {
     d.showModal();
   });
 }
-$('menu').onclick = () => $('more').showModal();
+$('menu').onclick = () => { $('name2').value = me.name; $('more').showModal(); };
+$('name2').onchange = () => { const n = $('name2').value.trim(); if (!n) { $('name2').value = me.name; return; } me.name = $('name').value = n; store.set('name', n); status(); };
 $('close').onclick = () => $('more').close();
 for (const id of ['draw', 'resign', 'again', 'own']) $(id).addEventListener('click', () => $('more').close());
 const newGame = () => ({ n: S.n + 1, flip: !S.flip, m: [], end: null, ask: null });
@@ -226,9 +230,14 @@ $('share').onclick = async () => {
   if (!navigator.share) return copy($('share'), url);
   try { await navigator.share({ title: 'Schach zu zweit', text: 'Spielst du eine Partie Schach mit mir?', url }); } catch { /* abgebrochen */ }
 };
-$('own').onclick = async () => {
-  if (await confirmBox('Dieser Link öffnet deinen eigenen Platz auf einem anderen Gerät. Schließ diese Seite hier, sobald du dort spielst.', 'Link kopieren', 'Abbrechen')) copy($('own'), linkFor(seat));
+$('own').onclick = () => {
+  const q = qrcode(0, 'M'); q.addData(linkFor(seat)); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+  $('phone').showModal();
 };
+$('ownCopy').onclick = () => copy($('ownCopy'), linkFor(seat));
+$('stay').onclick = () => $('phone').close();
+$('gone').onclick = () => { conn?.close(); peer?.destroy(); location.replace(location.href.split('#')[0].split('?')[0] + '?neu=' + Date.now()); };
 $('swap').onclick = () => { location.hash = room + '-' + other(seat); };
 
 // ---------- Verbindung ----------
@@ -274,9 +283,11 @@ function onData(d) {
   if (d.t === 'state') receive(d.s);
   else if (d.t === 'hi') {
     you = { name: String(d.name || '').slice(0, 24), cam: !!d.cam, mic: !!d.mic, vis: d.vis !== false };
+    if (you.name) store.set('you:' + room, you.name);
     if (d.v !== S.v) send({ t: 'state', s: S });
     draw(); drawCams(); media();
   } else if (d.t === 'rtc') signal(d);
+  else if (d.t === 'joke' && Number.isInteger(d.i) && JOKES[d.i]) joke(d.i);
   else if (d.t === 'please' && !cam) {
     confirmBox(`${youName()} möchte dich beim Spielen sehen. Dein Kopf erscheint dann auch als Comic-König auf dem Brett. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
   } else if (d.t === 'nocam') { $('youTxt').textContent = `${youName()} möchte die Kamera gerade nicht einschalten`; }
@@ -297,7 +308,7 @@ function drawNet() {
   $('net').textContent = on ? (you?.vis === false ? `${youName()} hat die Seite gerade nicht im Vordergrund` : `Verbunden mit ${youName()}`)
     : !navigator.onLine ? 'Kein Internet. Deine Partie bleibt gespeichert.'
       : netErr && !peer?.open ? 'Verbindungsdienst nicht erreichbar. Neuer Versuch läuft.'
-        : you ? `${youName()} ist nicht verbunden. Die Partie bleibt gespeichert.` : 'Warte auf dein Gegenüber';
+        : you ? `${youName()} ist nicht verbunden. Die Partie bleibt gespeichert.` : `Warte auf ${store.get('you:' + room) || 'dein Gegenüber'}`;
   $('invite').hidden = on || !!you;
   $('twice').hidden = on || !(slot > 0 && peer?.open);
 }
@@ -396,10 +407,73 @@ function drawCams() {
   const see = linked() && you?.cam && pc?.connectionState === 'connected';
   // nicht "hidden": der Ton soll auch ohne Bild laufen
   $('vYou').style.opacity = see ? 1 : 0; $('youOff').hidden = !!see;
-  $('youTag').textContent = linked() ? youName() + (you?.mic ? ', Ton an' : '') : '';
+  $('youTag').textContent = linked() && (see || you?.mic) ? youName() + (you?.mic ? ', Ton an' : '') : '';
   $('askCam').hidden = !linked() || !!you?.cam || you?.vis === false;
   const txt = !linked() ? (you ? `${youName()} ist gerade nicht verbunden` : 'Lade dein Gegenüber ein') : you?.vis === false ? `${youName()} ist gerade nicht am Brett` : you?.cam ? 'Bild wird verbunden' : `Kamera von ${youName()} ist aus`;
   if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
+}
+
+// ---------- Okta, die Jazz-Krake ----------
+// Sprüche ergeben sich aus dem Spielstand, darum hören beide dasselbe.
+let okta = null, oktaMode = store.get('okta') || 'laut', sayTimer = 0, lastTalk = Date.now();
+const MODES = { laut: 'Okta: spricht laut', leise: 'Okta: nur Sprechblase', aus: 'Okta: aus' };
+const synth = window.speechSynthesis;
+function oktaUi() {
+  $('oktaMode').textContent = MODES[oktaMode]; $('okta').hidden = oktaMode === 'aus';
+  if (oktaMode !== 'laut') synth?.cancel();
+  if (oktaMode === 'aus') hush();
+  okta?.run(seated && oktaMode !== 'aus' && !document.hidden);
+}
+$('oktaMode').onclick = () => { const k = Object.keys(MODES); oktaMode = k[(k.indexOf(oktaMode) + 1) % 3]; store.set('okta', oktaMode); oktaUi(); };
+function hush() { clearTimeout(sayTimer); $('say').hidden = true; okta?.hush(); if (tune) tune.volume = +$('vol').value; }
+function say(text, act) {
+  lastTalk = Date.now();
+  if (oktaMode === 'aus' || !seated || document.hidden) return;
+  hush(); $('say').textContent = text; $('say').hidden = false;
+  const ms = Math.max(3800, text.length * 80);
+  okta?.play(act); okta?.talk(ms * .8); sayTimer = setTimeout(hush, ms + 600);
+  if (oktaMode === 'laut' && synth) {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.pitch = 1.5; u.rate = 1.08; u.volume = .8;
+    const v = synth.getVoices().find(x => /^de/i.test(x.lang)); if (v) u.voice = v;
+    u.onstart = () => { if (tune) tune.volume = +$('vol').value * .35; };
+    u.onend = () => { okta?.hush(); if (tune) tune.volume = +$('vol').value; };
+    synth.speak(u);
+  }
+}
+const nameOf = s => (s === seat ? me.name || (seat === 'a' ? 'Spieler eins' : 'Spieler zwei') : you?.name || store.get('you:' + room) || (seat === 'a' ? 'Spieler zwei' : 'Spieler eins'));
+function line(kind, by, act) {
+  const l = LINES[kind], i = (S.m.length * 7 + S.n * 3 + kind.length) % l.length;
+  say(l[i].replaceAll('{a}', () => nameOf(by)).replaceAll('{b}', () => nameOf(other(by))), act);
+}
+function comment(old) {
+  if (!seated) return;
+  if (S.n !== old.n) return line('start', seat, 'spin');
+  if (S.end && !old.end) return S.end.why === 'draw' ? line('draw', seat, 'bow') : line('resign', seat, 'faint');
+  if (S.m.length < old.m.length) return line('undo', seat, 'spin');
+  if (S.m.length !== old.m.length + 1) return;
+  const x = G.history({ verbose: true }).at(-1), by = colorOf('a') === x.color ? 'a' : 'b';
+  if (G.isCheckmate()) return line('mate', by, 'bow');
+  if (G.isGameOver()) return line('draw', by, 'bow');
+  if (G.inCheck()) return line('check', by, 'shock');
+  if (x.promotion) return line('promo', by, 'jump');
+  if (x.captured) return line(x.captured, by, x.captured === 'q' ? 'faint' : 'jump');
+  if (x.flags.includes('k') || x.flags.includes('q')) return line('castle', by, 'jump');
+  if (S.m.length === 1) return line('first', by, 'wave');
+  if ((S.m.length * 5 + S.n) % 3 === 0) line('quiet', by, 'wave');
+}
+let jokeAt = Math.floor(Math.random() * JOKES.length);
+function joke(i) { jokeAt = i; say(JOKES[i], ['jump', 'spin', 'wave', 'bow'][i % 4]); }
+function tellJoke() { const i = (jokeAt + 1) % JOKES.length; send({ t: 'joke', i }); joke(i); }
+$('okta').onclick = tellJoke;
+setInterval(() => { // lange nichts passiert: Platz a lässt Okta für beide albern
+  if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 75000) tellJoke();
+}, 5000);
+async function wakeOkta() {
+  oktaUi();
+  try { const { Okta } = await import('./okta.js?v=5'); okta = new Okta($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  oktaUi(); okta.dancing = !!tune;
+  setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
 
 // ---------- Comic-Köpfe auf den Königsfeldern ----------
@@ -434,6 +508,7 @@ kingLoop();
 let lock = null;
 async function visible() {
   if (!seated) return;
+  oktaUi(); if (document.hidden) { synth?.cancel(); hush(); }
   if (document.hidden) {
     if (cam) { const t = cam; cam = null; t.stop(); }
     if (mic) { const t = mic; mic = null; t.stop(); }
@@ -452,7 +527,7 @@ addEventListener('pagehide', () => { cam?.stop(); mic?.stop(); });
 // ---------- Jazzradio (jeder schaltet es für sich) ----------
 const RADIO = 'https://stream.srg-ssr.ch/m/rsj/mp3_128', RTXT = () => (tune ? 'Jazz läuft' : 'Jazz aus');
 let tune = null;
-const radioUi = t => { $('radio').setAttribute('aria-label', tune ? 'Jazzradio ausschalten' : 'Jazzradio einschalten'); $('radio').setAttribute('aria-pressed', !!tune); $('radioTxt').textContent = t || RTXT(); };
+const radioUi = t => { if (okta) okta.dancing = !!tune; $('radio').setAttribute('aria-label', tune ? 'Jazzradio ausschalten' : 'Jazzradio einschalten'); $('radio').setAttribute('aria-pressed', !!tune); $('radioTxt').textContent = t || RTXT(); };
 function radioOff(t) { const a = tune; tune = null; if (a) { a.pause(); a.removeAttribute('src'); a.load(); } radioUi(t); }
 $('vol').value = store.get('vol') ?? 0.4;
 $('vol').oninput = () => { if (tune) tune.volume = +$('vol').value; store.set('vol', +$('vol').value); };
@@ -478,10 +553,11 @@ function enter() {
   const r = valid(store.get('p:' + room)); if (r) { S = r.s; G = r.g; }
   store.set('in:' + room + seat, 1); seated = true;
   document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
-  openPeer(); draw(); drawCams(); visible();
+  openPeer(); draw(); drawCams(); visible(); wakeOkta();
 }
 $('lobby').onsubmit = e => {
   e.preventDefault();
+  if (!$('name').value.trim()) { $('name').value = ''; $('name').reportValidity(); return; }
   if (!room) {
     const c = new FormData($('lobby')).get('c');
     seat = c === 'r' ? (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'a' : 'b') : c;
@@ -498,4 +574,4 @@ if (hash) {
   $('colors').hidden = true; $('start').textContent = 'Ans Brett';
 }
 draw();
-if (hash && store.get('in:' + room + seat)) enter();
+if (hash && me.name && store.get('in:' + room + seat)) enter();
