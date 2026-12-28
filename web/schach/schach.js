@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, load as loadHeads } from './kopf.js?v=4';
-import { JOKES, LINES } from './sprueche.js?v=5';
+import { JOKES, LINES } from './sprueche.js?v=6';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -270,7 +270,7 @@ function wire(c) {
     if (conn && conn !== c && linked() && conn.peer !== c.peer && Date.now() - heard < 9000) { c.close(); return; }
     if (conn && conn !== c) conn.close();
     conn = c; heard = Date.now(); dials.filter(x => x !== c).forEach(x => x.close()); dials = [];
-    endMedia(); status(); send({ t: 'state', s: S }); draw(); drawCams();
+    endMedia(); status(); send({ t: 'state', s: S }); chatSync(); draw(); drawCams();
   };
   if (c.open) ready(); else c.on('open', ready);
   c.on('data', d => { if (c === conn) { heard = Date.now(); onData(d); } });
@@ -287,6 +287,9 @@ function onData(d) {
     if (d.v !== S.v) send({ t: 'state', s: S });
     draw(); drawCams(); media();
   } else if (d.t === 'rtc') signal(d);
+  else if (d.t === 'chat') chatIn(d);
+  else if (d.t === 'got') { const m = chat.find(x => x.id === d.id); if (m && !m.ok) { m.ok = true; chatSave(); chatDraw(); } }
+  else if (d.t === 'chatlog') chat.slice(-60).forEach(m => send({ t: 'chat', id: m.id, x: m.x, by: m.by, at: m.at, old: 1 }));
   else if (d.t === 'joke' && Number.isInteger(d.i) && JOKES[d.i]) joke(d.i);
   else if (d.t === 'please' && !cam) {
     confirmBox(`${youName()} möchte dich beim Spielen sehen. Dein Kopf erscheint dann auch als Comic-König auf dem Brett. Kamera einschalten?`, 'Einschalten', 'Nein').then(ok => (ok ? camera(true) : send({ t: 'nocam' })));
@@ -312,6 +315,54 @@ function drawNet() {
   $('invite').hidden = on || !!you;
   $('twice').hidden = on || !(slot > 0 && peer?.open);
 }
+
+// ---------- Chat ----------
+// Läuft über dieselbe direkte Verbindung. Ohne Verbindung wartet die Nachricht und geht später raus.
+let chat = [], unread = 0, peekT = 0;
+const chatOpen = () => !$('chat').hidden;
+function chatSave() { chat = chat.slice(-200); store.set('c:' + room, chat); }
+function chatDraw() {
+  $('msgs').replaceChildren(...(chat.length ? chat.map(m => {
+    const p = document.createElement('p'); p.textContent = m.x;
+    p.className = m.by === seat ? 'me' + (m.ok ? '' : ' wait') : '';
+    if (m.by === seat && !m.ok) p.title = 'Wird zugestellt, sobald ihr verbunden seid';
+    return p;
+  }) : [Object.assign(document.createElement('p'), { className: 'none', textContent: 'Noch keine Nachrichten' })]));
+  $('msgs').scrollTop = 1e6;
+  $('unread').hidden = !unread; $('unread').textContent = unread > 9 ? '9+' : unread;
+  $('chatBtn').setAttribute('aria-label', unread ? `Chat, ${unread} neu` : 'Chat');
+}
+function chatToggle(on) {
+  $('chat').hidden = !on; $('chatBtn').setAttribute('aria-expanded', on); $('peek').hidden = true;
+  if (on) { unread = 0; $('chatI').focus({ preventScroll: true }); } else $('chatI').blur();
+  chatDraw();
+}
+const chatSend = m => send({ t: 'chat', id: m.id, x: m.x, by: m.by, at: m.at });
+function chatIn(d) {
+  if (typeof d.x !== 'string' || typeof d.id !== 'string' || d.id.length > 20 || !['a', 'b'].includes(d.by)) return;
+  send({ t: 'got', id: d.id });
+  if (chat.some(m => m.id === d.id)) return;
+  chat.push({ id: d.id, x: d.x.slice(0, 500), by: d.by, at: Number.isFinite(d.at) ? Math.min(d.at, Date.now()) : Date.now(), ok: true });
+  chat.sort((a, b) => (a.at || 0) - (b.at || 0)); chatSave();
+  if (d.by !== seat && !d.old && !chatOpen()) {
+    unread++; $('peek').textContent = `${youName()}: ${d.x.slice(0, 120)}`; $('peek').hidden = false;
+    clearTimeout(peekT); peekT = setTimeout(() => { $('peek').hidden = true; }, 5000);
+  }
+  chatDraw();
+}
+function chatSync() { // nach jedem Verbinden: Liegengebliebenes senden, auf neuem Gerät den Verlauf holen
+  chat.filter(m => m.by === seat && !m.ok).forEach(chatSend);
+  if (!chat.length) send({ t: 'chatlog' });
+}
+addEventListener('resize', () => { $('msgs').scrollTop = 1e6; });
+$('chatBtn').onclick = () => chatToggle(!chatOpen());
+$('chatX').onclick = () => chatToggle(false);
+$('peek').onclick = () => chatToggle(true);
+$('chatI').onblur = () => setTimeout(() => scrollTo(0, 0), 60); // iPhone: nach der Tastatur zurückrücken
+$('chatF').onsubmit = e => {
+  e.preventDefault(); const x = $('chatI').value.trim(); if (!x) return;
+  const m = { id: rnd(12), x, by: seat, at: Date.now(), ok: false }; chat.push(m); chatSave(); $('chatI').value = ''; chatSend(m); chatDraw();
+};
 
 // ---------- Kamera und Mikrofon ----------
 let cam = null, mic = null, wantCam = false, wantMic = false, pc = null, pcId = '', pcAt = 0, senders = {};
@@ -403,7 +454,7 @@ function drawCams() {
   const v = $('vMe');
   if (v.srcObject?.getTracks()[0] !== (cam || undefined)) v.srcObject = cam ? new MediaStream([cam]) : null;
   v.hidden = $('camOff').hidden = !cam; $('meOff').hidden = !!cam;
-  $('mic').textContent = mic ? 'Mikrofon aus' : 'Mikrofon an';
+  $('mic').textContent = mic ? 'Mikro aus' : 'Mikro an';
   const see = linked() && you?.cam && pc?.connectionState === 'connected';
   // nicht "hidden": der Ton soll auch ohne Bild laufen
   $('vYou').style.opacity = see ? 1 : 0; $('youOff').hidden = !!see;
@@ -413,10 +464,10 @@ function drawCams() {
   if (txt !== shown) { shown = txt; $('youTxt').textContent = txt; }
 }
 
-// ---------- Okta, die Jazz-Krake ----------
+// ---------- Bruno, das Faultier ----------
 // Sprüche ergeben sich aus dem Spielstand, darum hören beide dasselbe.
 let okta = null, oktaMode = store.get('okta') || 'laut', sayTimer = 0, lastTalk = Date.now();
-const MODES = { laut: 'Okta: spricht laut', leise: 'Okta: nur Sprechblase', aus: 'Okta: aus' };
+const MODES = { laut: 'Bruno: spricht laut', leise: 'Bruno: nur Sprechblase', aus: 'Bruno: aus' };
 const synth = window.speechSynthesis;
 function oktaUi() {
   $('oktaMode').textContent = MODES[oktaMode]; $('okta').hidden = oktaMode === 'aus';
@@ -430,11 +481,11 @@ function say(text, act) {
   lastTalk = Date.now();
   if (oktaMode === 'aus' || !seated || document.hidden) return;
   hush(); $('say').textContent = text; $('say').hidden = false;
-  const ms = Math.max(3800, text.length * 80);
+  const ms = Math.max(4500, text.length * 95);
   okta?.play(act); okta?.talk(ms * .8); sayTimer = setTimeout(hush, ms + 600);
   if (oktaMode === 'laut' && synth) {
     synth.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.pitch = 1.5; u.rate = 1.08; u.volume = .8;
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.pitch = .8; u.rate = .9; u.volume = .75;
     const v = synth.getVoices().find(x => /^de/i.test(x.lang)); if (v) u.voice = v;
     u.onstart = () => { if (tune) tune.volume = +$('vol').value * .35; };
     u.onend = () => { okta?.hush(); if (tune) tune.volume = +$('vol').value; };
@@ -448,30 +499,28 @@ function line(kind, by, act) {
 }
 function comment(old) {
   if (!seated) return;
-  if (S.n !== old.n) return line('start', seat, 'spin');
-  if (S.end && !old.end) return S.end.why === 'draw' ? line('draw', seat, 'bow') : line('resign', seat, 'faint');
-  if (S.m.length < old.m.length) return line('undo', seat, 'spin');
+  if (S.n !== old.n) return line('start', seat, 'toast');
+  if (S.end && !old.end) return S.end.why === 'draw' ? line('draw', seat, 'nod') : line('resign', seat, 'doze');
+  if (S.m.length < old.m.length) return line('undo', seat, 'toast');
   if (S.m.length !== old.m.length + 1) return;
   const x = G.history({ verbose: true }).at(-1), by = colorOf('a') === x.color ? 'a' : 'b';
-  if (G.isCheckmate()) return line('mate', by, 'bow');
-  if (G.isGameOver()) return line('draw', by, 'bow');
-  if (G.inCheck()) return line('check', by, 'shock');
-  if (x.promotion) return line('promo', by, 'jump');
-  if (x.captured) return line(x.captured, by, x.captured === 'q' ? 'faint' : 'jump');
-  if (x.flags.includes('k') || x.flags.includes('q')) return line('castle', by, 'jump');
-  if (S.m.length === 1) return line('first', by, 'wave');
-  if ((S.m.length * 5 + S.n) % 3 === 0) line('quiet', by, 'wave');
+  if (G.isCheckmate()) return line('mate', by, 'nod');
+  if (G.isGameOver()) return line('draw', by, 'nod');
+  if (G.inCheck()) return line('check', by, 'wow');
+  if (x.promotion) return line('promo', by, 'nod');
+  if (x.captured && (x.captured !== 'p' || (S.m.length + S.n) % 2)) return line(x.captured, by, x.captured === 'q' ? 'wow' : 'nod');
+  if (x.flags.includes('k') || x.flags.includes('q')) return line('castle', by, 'nod');
 }
 let jokeAt = Math.floor(Math.random() * JOKES.length);
-function joke(i) { jokeAt = i; say(JOKES[i], ['jump', 'spin', 'wave', 'bow'][i % 4]); }
+function joke(i) { jokeAt = i; say(JOKES[i], ['toast', 'nod', 'wave', 'doze'][i % 4]); }
 function tellJoke() { const i = (jokeAt + 1) % JOKES.length; send({ t: 'joke', i }); joke(i); }
 $('okta').onclick = tellJoke;
-setInterval(() => { // lange nichts passiert: Platz a lässt Okta für beide albern
-  if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 75000) tellJoke();
+setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide etwas erzählen
+  if (seated && seat === 'a' && linked() && !document.hidden && !over() && !document.querySelector('dialog[open]') && Date.now() - lastTalk > 180000) tellJoke();
 }, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Okta } = await import('./okta.js?v=5'); okta = new Okta($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=6'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
@@ -552,6 +601,7 @@ function enter() {
   me.name = $('name').value.trim(); store.set('name', me.name);
   const r = valid(store.get('p:' + room)); if (r) { S = r.s; G = r.g; }
   store.set('in:' + room + seat, 1); seated = true;
+  const c = store.get('c:' + room); chat = Array.isArray(c) ? c : []; chatDraw();
   document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
   openPeer(); draw(); drawCams(); visible(); wakeOkta();
 }

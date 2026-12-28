@@ -77,7 +77,7 @@ body:not(.lobby){height:100dvh;overflow:hidden;overscroll-behavior:none}
 body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh));grid-template:minmax(0,1fr) auto auto auto/auto minmax(0,1fr) auto;grid-template-areas:"cams cams cams" "radio bar okta" "board board board" "btns btns btns"}
 #bar{grid-area:bar;display:flex;align-items:center;gap:8px;justify-content:space-between}
 #bar #turn{font-size:19px}
-#btns{grid-area:btns;display:flex;gap:8px}#btns button{flex:1 1 auto;padding-inline:4px;font-size:15px;white-space:nowrap}
+#btns{grid-area:btns;display:flex;gap:6px}#btns button{flex:1 1 auto;padding-inline:4px;font-size:14px;white-space:nowrap}
 #moves{grid-area:moves;display:none}
 #rail{display:contents}
 #radio{grid-area:radio}#okta{grid-area:okta}#say{grid-area:cams;align-self:end;justify-self:end;max-width:min(300px,90%);margin:0 4px 2px}#say::after{right:22px;bottom:-5px}
@@ -94,6 +94,18 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 #okta canvas{display:block;width:100%;height:100%;pointer-events:none}
 #say{position:relative;background:var(--ink);color:#3a0f1e;border-radius:12px;padding:7px 10px;font-size:14px;line-height:1.3;font-weight:600;z-index:3;margin:0;pointer-events:none;overflow-wrap:break-word;hyphens:auto}
 #say::after{content:"";position:absolute;width:12px;height:12px;background:inherit;transform:rotate(45deg)}
+#chatBtn{position:relative}#chatBtn svg{width:19px;height:18px;margin-right:5px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+#chatBtn[aria-expanded=true]{background:var(--ink);color:#3a0f1e}
+#unread{position:absolute;right:-3px;top:-8px;min-width:22px;height:22px;border-radius:11px;background:var(--hot);color:#3a0f1e;font-size:13px;line-height:22px;padding:0 5px}
+#chat{grid-row:1/3;grid-column:1/-1;z-index:4;background:var(--lift);border-radius:12px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;min-height:0}
+#chat header{display:flex;justify-content:space-between;align-items:center}#chat h2{font-size:17px}#chat header button{background:none;padding:0 4px;min-height:36px;font-size:15px;color:var(--soft)}
+#msgs{flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px}
+#msgs p{max-width:85%;align-self:flex-start;background:var(--bg);border-radius:12px;padding:5px 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
+#msgs p.me{align-self:flex-end;background:var(--light);color:#3a0f1e}#msgs p:first-child{margin-top:auto}
+#msgs p.wait{opacity:.6}#msgs p.none{align-self:center;background:none;color:var(--soft);text-align:center}
+#chatF{display:flex;gap:6px}#chatF input{flex:1;min-height:44px}
+#peek{text-align:left;width:100%;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;background:var(--lift)}
+@media(max-aspect-ratio:5/4){#peek{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;width:calc(100% - 24px);max-width:none}}
 #toast{position:fixed;z-index:5;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px;max-width:420px;margin:auto;pointer-events:none}
 #toast .box{pointer-events:auto;border:2px solid var(--hot)}
 #invite{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#invite button{font-size:15px;padding:6px 12px}
@@ -117,6 +129,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  #rail:has([aria-pressed=true]) #vol:not([hidden]){display:block}
  #okta{width:116px;height:min(160px,26dvh)}
  #say{align-self:stretch;max-width:none;margin:0;font-size:13px;padding:8px 9px;margin-top:2px}#say::after{left:calc(50% - 6px);right:auto;top:-5px;bottom:auto}
+ #chat{grid-area:moves}main:has(#chat:not([hidden])) #moves{visibility:hidden}
  #moves{display:grid}
  #bar #turn{font-size:22px}
  #cams{grid-template-columns:1fr}
@@ -126,7 +139,9 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  .lobby main{--b:min(100dvh - 34px,58vw);grid-template-columns:auto minmax(260px,400px);grid-template-areas:"board lobby";column-gap:28px;align-items:center}
  .lobby #lobby{grid-area:lobby}
 }
+@media(min-aspect-ratio:5/4) and (max-height:700px){#chat{grid-row:3/-1;grid-column:3}}
 @media(min-aspect-ratio:5/4) and (max-height:560px){
+ #chat{grid-row:1/-1}
  body{padding-block:8px}
  body:not(.lobby) main{--r:84px;--s:190px;--b:min(100dvh - 16px,100vw - var(--r) - var(--s) - 44px)}
  #radio{width:64px;min-height:84px;font-size:13px}#radio svg{width:42px;height:38px}
@@ -166,15 +181,17 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  <div id="rail">
   <button id="radio" aria-pressed="false" aria-label="Jazzradio einschalten"><svg viewBox="0 0 48 42" aria-hidden="true"><path d="M12 14L30 4"/><rect x="5" y="14" width="30" height="23" rx="4"/><circle cx="15" cy="25.500" r="5.500"/><path d="M26 21.500h4M26 26h4M26 30.500h4"/><path class="wave" d="M40 20c2.500 3.500 2.500 8 0 11.500M44 16c4 6 4 13.500 0 19.500"/><path class="slash" d="M3 40L41 8"/></svg><span id="radioTxt">Jazz aus</span></button>
   <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Lautstärke Jazzradio">
-  <button id="okta" aria-label="Okta, die Jazz-Krake: Witz erzählen"><canvas id="oktaC"></canvas></button>
+  <button id="okta" aria-label="Bruno, das Faultier: Witz erzählen"><canvas id="oktaC"></canvas></button>
   <p id="say" role="status" hidden></p>
  </div>
  <div id="bar"><div><p id="turn" aria-live="polite"></p><p id="net"></p></div><div id="taken" aria-label="Geschlagene Figuren"></div></div>
- <div id="btns"><button id="mic">Mikrofon an</button><button id="undo">Zug zurück</button><button id="menu">Mehr</button></div>
+ <div id="btns"><button id="mic">Mikro an</button><button id="undo">Zug zurück</button><button id="chatBtn" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M4 2h16a2 2 0 012 2v10a2 2 0 01-2 2h-9l-5 4v-4H4a2 2 0 01-2-2V4a2 2 0 012-2z"/></svg>Chat<b id="unread" hidden></b></button><button id="menu">Mehr</button></div>
+ <section id="chat" aria-label="Chat" hidden><header><h2>Chat</h2><button id="chatX">Einklappen</button></header><div id="msgs" role="log"></div><form id="chatF"><input type="text" id="chatI" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Nachricht" aria-label="Nachricht"><button class="main">Senden</button></form></section>
  <div id="moves" aria-label="Züge"></div>
 </div>
 </main>
 <div id="toast">
+ <button class="box" id="peek" hidden></button>
  <div class="box" id="update" hidden><p>Die Seite wurde erweitert. Deine Partie bleibt beim Neuladen erhalten.</p><button class="main" id="reload">Neu laden</button></div>
  <div class="box" id="twice" hidden><p>Dieser Platz ist auch auf einem anderen Gerät oder in einem anderen Tab offen.</p><button id="swap">Gegenüber Platz nehmen</button></div>
  <div class="box" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="main" id="yes">Annehmen</button><button id="no">Ablehnen</button></div></div>
@@ -188,6 +205,6 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=5"></script>
+<script type="module" src="schach.js?v=6"></script>
 </body>
 </html>
