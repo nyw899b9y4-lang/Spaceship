@@ -84,6 +84,12 @@ export const TIPS = {
     ['Bruno, wie viele Züge denkst du voraus?', 'Einen. Aber in dem kommst du vor.', 'Das war ja fast romantisch.', 'Ich habe seit Mittag daran gearbeitet.'],
     ['¿Bailas? || Tanzt du?', 'Solo sentado. || Nur im Sitzen.', 'Entonces me siento contigo. || Dann setze ich mich zu dir.', 'Mi silla es tu silla. || Mein Sessel ist dein Sessel.'],
   ],
+  beam: [
+    'Hut auf, Stab hoch. Simsalabim, wir reisen bequem im Sitzen!',
+    'Abrakadabra, dreimal schwarzer Kaffee! Festhalten, es geht nach …',
+    'Ich habe den Zauberspruch geübt. Zweimal. Einmal davon wach.',
+    '¡Abracadabra, pata de cabra! || Abrakadabra, Ziegenfuß! (So zaubert man auf Spanisch.)',
+  ],
   paint: [
     'Mütze auf, Pinsel raus. Heute bin ich Künstler. Stillhalten, Majestäten!',
     'Bruno Faultier, Maler. Meine Werke brauchen Zeit. Diese hier nur kurz.',
@@ -170,4 +176,9 @@ export const ART = {
   rosa: ['{a} im Abendrot. Ich nenne es: Rosa mit Aussicht.', 'Zartes Rosa für {a}. Sehr elegant. Der Fleck da war Absicht.'],
   blatt: ['{a} in Blattgrün. Für mich das größte Kompliment, ich esse sowas.', 'Frisches Grün für {a}. Fast bekomme ich Hunger.'],
   sepia: ['{a} wie auf einem alten Foto. Zeitlos. Wie mein Mittagsschlaf.', 'Sepia für {a}. Klassisch, würdevoll, und die andere Farbe war alle.'],
+};
+export const ARRIVE = {
+  klassik: ['Willkommen zu Hause. Hier kenne ich jeden Sessel.'],
+  antike: ['Willkommen in der Antike. Römer gegen Wüstenreiter. Der Springer hat jetzt einen Höcker.', 'Salve! Die Straßen führen alle nach Rom. Ich bleibe trotzdem sitzen.'],
+  zauber: ['Willkommen im Zauberland. Die Pferde haben hier Hörner. Nicht anfassen.', 'Zauberland! Ein Ort, an dem sogar ich ausgeschlafen aussehe.'],
 };

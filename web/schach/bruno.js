@@ -7,7 +7,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export class Bruno {
   constructor(canvas, look = {}) { // look: andere Farben und Zubehör, z. B. für Bruna
     this.look = look;
-    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0, neck: 0, red: 0 }; this.neck = this.blush = false; this.conduct = false; this.artist = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
+    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0, neck: 0, red: 0 }; this.neck = this.blush = false; this.conduct = false; this.artist = false; this.wiz = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const s = this.s = new T.Scene(), c = this.c = new T.PerspectiveCamera(28, 1, .1, 50);
@@ -79,6 +79,11 @@ export class Bruno {
     // Taktstock in der rechten Pfote
     const rod = this.rod = grp(this.arms[1].h, 0, -.12, .06); add(rod, new T.CylinderGeometry(.018, .035, .62, 10), light, 0, -.3, 0); add(rod, ball, gold, 0, 0, 0, .06); this.tip = mat(0xe36bae, .4); add(rod, ball, this.tip, 0, -.66, 0, .075, .13, .075).visible = false; rod.visible = false;
     const cap = this.cap = grp(head, .1, 1.1, .02); cap.rotation.z = -.2; add(cap, ball, mat(0xb8324a, .8), .06, .06, 0, .78, .2, .7); add(cap, ball, mat(0xb8324a, .8), .06, .28, 0, .05, .1, .05); cap.visible = false;
+    // Zauberhut mit Sternen und Zauberstabspitze
+    const wh = this.wh = grp(head, .04, 1.02, .02); wh.rotation.z = -.1; const night = mat(0x3b2a86, .6);
+    add(wh, new T.CylinderGeometry(1.02, 1.06, .07, 36), night); add(wh, new T.ConeGeometry(.66, 1.08, 32), night, 0, .58); add(wh, new T.CylinderGeometry(.62, .68, .15, 32), gold, 0, .1);
+    const sg = new T.OctahedronGeometry(1); for (const [a, y, k] of [[-.4, .42, .1], [.35, .6, .085], [-.05, .78, .07]]) add(wh, sg, gold, Math.sin(a) * (.66 * (1 - y / 1.12)) , y, Math.cos(a) * (.66 * (1 - y / 1.12)) + .02, k, k * 1.4, k * .5);
+    wh.visible = false; this.spark = add(rod, sg, new T.MeshBasicMaterial({ color: 0xfff0a8 }), 0, -.68, 0, .13, .2, .13); this.spark.visible = false;
     // Tasse mit Dampf, folgt der rechten Pfote
     const cup = this.cup = grp(root, 0, 0, 0);
     add(cup, new T.CylinderGeometry(.24, .19, .36, 28), cupM); add(cup, new T.CylinderGeometry(.205, .205, .02, 28), tea, 0, .175);
@@ -135,7 +140,7 @@ export class Bruno {
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
     // Aufstehen und watscheln
-    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step; this.rod.visible = v.con > .3 || this.artist; this.rod.children[2].visible = this.cap.visible = this.artist; if (v.con > .3) this.cup.visible = false;
+    ease('up', this.step ? 1 : 0, .12); this.seat.visible = this.cup.visible = !this.step; this.rod.visible = v.con > .3 || this.artist; this.rod.children[2].visible = this.cap.visible = this.artist; this.wh.visible = this.spark.visible = this.wiz; if (this.wiz) { this.spark.rotation.y = t * 6; this.spark.scale.setScalar(.12 + Math.abs(Math.sin(t * 9)) * .09); } if (v.con > .3) this.cup.visible = false;
     const u = v.up, st = this.gait ? Math.sin(t * 6.5) : 0;
     this.legs.forEach((o, i) => { const k = i ? 1 : -1; o.position.set(k * lerp(.72, .42, u), lerp(-1.34, -1.05, u), lerp(.7, .42, u)); o.rotation.set(lerp(1.42, Math.PI + k * st * .5, u), 0, -k * lerp(.34, .04, u)); });
     this.turn = lerp(this.turn ?? .12, this.dir ? this.dir * .95 : .12, .14);

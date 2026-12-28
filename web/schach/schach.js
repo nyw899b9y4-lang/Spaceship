@@ -3,7 +3,8 @@
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
 import { advise, judge } from './rat.js?v=30';
-import { JOKES, LINES, TIPS, ART } from './sprueche.js?v=26';
+import { PIECE, SCENE, WORLDS } from './welten.js?v=31';
+import { JOKES, LINES, TIPS, ART, ARRIVE } from './sprueche.js?v=31';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -22,7 +23,8 @@ const SHAPE = {
   q: '<path d="M15 33c0-4-2.500-12-5-18l6.500 6L17.500 11l5 9 5-9L28.500 21l6.500-6c-2.500 6-5 14-5 18z"/><circle cx="9.500" cy="13.500" r="2.200"/><circle cx="17.500" cy="9.500" r="2.200"/><circle cx="27.500" cy="9.500" r="2.200"/><circle cx="35.500" cy="13.500" r="2.200"/>',
   k: '<path d="M21 3.500h3v3h3v3h-3V14h-3V9.500h-3v-3h3z"/><path d="M22.500 23c-4-5-4-8 0-11 4 3 4 6 0 11z"/><path d="M15 33c-7-6-8-13-2-15 4-1.300 7.500 1 9.500 5 2-4 5.500-6.300 9.500-5 6 2 5 9-2 15z"/>',
 };
-const piece = (t, c) => `<svg class="pc ${c}" viewBox="0 0 45 45" aria-hidden="true">${SHAPE[t]}${BASE}</svg>`;
+let world = 'klassik';
+const piece = (t, c) => PIECE[world]?.(t, c) || `<svg class="pc ${c}" viewBox="0 0 45 45" aria-hidden="true">${SHAPE[t]}${BASE}</svg>`;
 const NAME = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' };
 const DE = { N: 'S', B: 'L', R: 'T', Q: 'D', K: 'K' };
 const san = s => s.replace(/[NBRQK]/g, x => DE[x]);
@@ -264,7 +266,7 @@ const token = store.get('token') || rnd(20); store.set('token', token);
 const direct = () => !!conn?.open; // Gerät zu Gerät
 const linked = () => direct() || relayUp(); // oder über den Ersatzweg
 function send(x) { if (direct()) { try { conn.send(x); } catch { /* wird neu verbunden */ } } else relaySend('live', x); }
-const status = () => send({ t: 'hi', name: me.name, cam: !!cam, mic: !!mic, r: !!tune, vis: !document.hidden, v: S.v });
+const status = () => send({ t: 'hi', name: me.name, cam: !!cam, mic: !!mic, w: world, r: !!tune, vis: !document.hidden, v: S.v });
 
 function openPeer() {
   peer?.destroy();
@@ -302,6 +304,7 @@ function onData(d) {
   else if (d.t === 'hi') {
     you = { name: String(d.name || '').slice(0, 24), cam: !!d.cam, mic: !!d.mic, r: !!d.r, vis: d.vis !== false };
     if (you.name) store.set('you:' + room, you.name);
+    if (seat === 'b' && !beaming && Object.hasOwn(WORLDS, d.w) && d.w !== world && Date.now() - beamedAt > 9000) setWorld(d.w); // nach Neuladen gleiche Welt
     if (!you.cam) stillUrl('');
     if (d.v !== S.v) send({ t: 'state', s: S });
     chat.filter(m => m.by === seat && !m.ok && Date.now() - m.at > 5000).forEach(chatSend); // unterwegs Verlorenes noch einmal
@@ -626,7 +629,7 @@ setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide et
 // Platz a gibt den Takt vor, beide sehen dasselbe. Der Knopf wirkt nur auf dem eigenen Gerät.
 const born = Date.now(), done = {};
 let radioSince = 0, tipAt = 0, mayTurn = true, poseWho = 'a', niceWho = 'b';
-const tipFree = () => !thinking && !walking && !dancing && seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
+const tipFree = () => !beaming && !thinking && !walking && !dancing && seated && oktaMode !== 'aus' && !document.hidden && !over() && $('say').hidden && !document.querySelector('dialog[open]');
 function showTip(k, i, x) {
   const now = Date.now(), text = TIPS[k]?.[i]; if (!text) return;
   done[k] = tipAt = lastTalk = now;
@@ -643,6 +646,7 @@ function showTip(k, i, x) {
   if (k === 'walk') return stroll(x, text);
   if (k === 'dance') return ball(text);
   if (k === 'bruna') return flirt(text, x);
+  if (k === 'beam') return beam(text, x, i);
   if (k === 'paint') return paint(text, String(x).split('-'), i);
   if (k === 'nice' && (x === 'a' || x === 'b')) {
     niceWho = other(x); fresh1.nice = fresh1.nice.filter(n => n !== i).concat(i); store.set('nett', fresh1.nice); // beide Geräte merken sich, was schon dran war
@@ -714,7 +718,7 @@ async function trip(work, slow = 1) {
 const cellOf = q => cells.find(c => c.dataset.q === q);
 async function stroll(q, text) {
   const cell = cellOf(q);
-  if (walking || dancing || !cell || !okta || $('okta').hidden) return;
+  if (walking || dancing || beaming || !cell || !okta || $('okta').hidden) return;
   if (still()) return say(text, 'wave');
   await trip(async visit => {
     const side = await visit(cell); okta.bump = true; await nap(420);
@@ -759,7 +763,7 @@ async function flirt(talk, q) {
   const place = () => { const h = btn.getBoundingClientRect(), c = cell.getBoundingClientRect(), ft = h.height * bruna.footAt(); Object.assign(box.style, { width: h.width + 'px', height: ft + 'px', left: c.left + c.width / 2 - h.width / 2 + 'px', top: c.bottom - c.height * .12 - ft + 'px' }); Object.assign(cv.style, { width: h.width + 'px', height: h.height + 'px' }); return h; };
   const climb = (a, b, ms) => { const an = cv.animate([{ transform: `translateY(${a})` }, { transform: `translateY(${(parseFloat(a) * .45 + parseFloat(b) * .55)}%)`, offset: .45 }, { transform: `translateY(${(parseFloat(a) * .5 + parseFloat(b) * .5)}%)`, offset: .6 }, { transform: `translateY(${b})` }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); return Promise.race([an.finished, nap(ms + 400)]); };
   try {
-    if (!bruna) { const { Bruno } = await import('./bruno.js?v=28'); bruna = new Bruno(cv, { fur: 0xc99a6b, deep: 0x9a6a45, light: 0xfff0dc, patch: 0x74492f, text: ['¡hola!'], flower: true, slim: true, standing: true }); }
+    if (!bruna) { const { Bruno } = await import('./bruno.js?v=31'); bruna = new Bruno(cv, { fur: 0xc99a6b, deep: 0x9a6a45, light: 0xfff0dc, patch: 0x74492f, text: ['¡hola!'], flower: true, slim: true, standing: true }); }
     box.hidden = false; const h = btn.getBoundingClientRect(); bruna.size(h.width, h.height); place();
     cv.style.transform = 'translateY(105%)'; bruna.run(true); cell.append(hole); await nap(700);
     walking = true; // ab hier gehört die Bühne den beiden
@@ -818,6 +822,31 @@ setInterval(() => {
   offered = S.v; say(['Tipp?', 'Möchtest du einen Tipp?', 'Soll ich mal schauen?', 'Kleiner Tipp gefällig?'][S.v % 4], 'wave', { label: 'Tipp', ms: 20000, run: rat }); tipOpen = true;
 }, 2000);
 $('rat').onclick = $('rat2').onclick = rat; $('wie').onclick = wieStehts;
+// Zauberer Bruno beamt euch samt Brett in eine andere Welt
+let beaming = false, beamedAt = 0;
+function setWorld(w) {
+  if (!Object.hasOwn(WORLDS, w)) return; world = w; store.set('welt:' + room, w);
+  document.documentElement.dataset.welt = w; $('szene').innerHTML = SCENE[w]; document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  cells.forEach(c => { delete c.dataset.p; }); draw();
+  for (const b of $('welten').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.w === w);
+}
+async function beam(text, w, n) {
+  if (beaming || walking || dancing || !Object.hasOwn(WORLDS, w)) return;
+  const hi = () => say(ARRIVE[w][n % ARRIVE[w].length], 'wave');
+  beaming = true; beamedAt = Date.now();
+  if (still() || !okta) { setWorld(w); hi(); beaming = false; return; }
+  const fx = $('beam'), bb = $('boardBox');
+  try {
+    say(text, ''); okta.wiz = okta.conduct = true; await nap(2600);
+    const c = $('board').getBoundingClientRect(); fx.style.setProperty('--x', c.left + c.width / 2 + 'px'); fx.style.setProperty('--y', c.top + c.height / 2 + 'px'); fx.hidden = false;
+    const out = bb.animate([{ transform: 'none', filter: 'none' }, { transform: 'scale(1.03) rotate(-3deg)', filter: 'brightness(1.3)', offset: .3 }, { transform: 'scale(.05) rotate(420deg)', filter: 'brightness(3)' }], { duration: 1500, easing: 'ease-in', fill: 'forwards' });
+    await Promise.race([out.finished, nap(1900)]); setWorld(w);
+    const back = bb.animate([{ transform: 'scale(.05) rotate(-420deg)', filter: 'brightness(3)' }, { transform: 'scale(1.04) rotate(3deg)', filter: 'brightness(1.2)', offset: .75 }, { transform: 'none', filter: 'none' }], { duration: 1500, easing: 'ease-out' }); out.cancel();
+    await Promise.race([back.finished, nap(1900)]);
+  } finally { fx.hidden = true; beaming = false; beamedAt = Date.now(); }
+  hi(); await nap(3500); okta.wiz = okta.conduct = false;
+}
+$('welten').append(...Object.entries(WORLDS).map(([w, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w; b.textContent = name; b.onclick = () => { $('brunoD').close(); if (w !== world && !beaming && !walking && !dancing) giveTip('beam', w); }; return b; }));
 $('mal').onclick = () => { $('brunoD').close(); if (!walking && !dancing) giveTip('paint', newColors()); };
 $('nice').onclick = () => { $('brunoD').close(); giveTip('nice', other(seat)); };
 $('ball').onclick = () => { $('brunoD').close(); if (dancing || walking) return; if (!tune) radioOn(station); giveTip('dance'); };
@@ -835,7 +864,7 @@ function posture(h, v) {
 setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=28'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=31'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
@@ -932,7 +961,7 @@ $('reload').onclick = () => location.reload();
 function enter() {
   me.name = $('name').value.trim(); store.set('name', me.name);
   const r = valid(store.get('p:' + room)); if (r) { S = r.s; G = r.g; }
-  store.set('in:' + room + seat, 1); seated = true; colors = store.get('farben:' + room) || {};
+  store.set('in:' + room + seat, 1); seated = true; colors = store.get('farben:' + room) || {}; setWorld(store.get('welt:' + room) || 'klassik');
   const c = store.get('c:' + room); chat = Array.isArray(c) ? c : []; chatDraw();
   document.body.classList.remove('lobby'); $('lobby').style.display = 'none'; $('game').hidden = false;
   openPeer(); draw(); drawCams(); visible(); wakeOkta(); relayOpen();

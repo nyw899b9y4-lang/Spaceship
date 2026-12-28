@@ -12,10 +12,19 @@
 <title>Schach zu zweit</title>
 <style>
 :root{color-scheme:dark;--bg:#3a0f1e;--deep:#2a0a15;--lift:#54192d;--ink:#fff1ea;--soft:#e2b9b4;--light:#f8dccf;--dark:#bb4c62;--hot:#ffd166}
+[data-welt=antike]{--bg:#3b1f14;--deep:#24110a;--lift:#5b3220;--soft:#e8c3a0;--light:#f0dcb4;--dark:#b9793f}
+[data-welt=zauber]{--bg:#14303f;--deep:#0b1d29;--lift:#20485a;--soft:#b9d8dc;--light:#f3dfb5;--dark:#3f97a3;--hot:#ffd27a}
+#szene{position:fixed;inset:0;z-index:-1}#szene svg{width:100%;height:100%;display:block}
+[data-welt=antike] :is(#bar,#moves,#ranks,#files),[data-welt=zauber] :is(#bar,#moves,#ranks,#files){background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:8px}
+[data-welt=antike] :is(#bar,#moves),[data-welt=zauber] :is(#bar,#moves){padding:5px 9px}
+.fig{stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round;stroke:#2a1710}.fig.ab{stroke:#160d0a}.fig.zw{fill:url(#gw);stroke:#5a3b10}.fig.zb{fill:url(#gb);stroke:#0b1330}.zw .glanz,.zw .glanz2{fill:#fff;stroke:#b98722}.zb .glanz,.zb .glanz2{fill:#8ff0ff;stroke:#1b4a8a}.fig .dunkel{fill:#1a1020;stroke:none}
+#beam{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden;background:radial-gradient(circle at var(--x) var(--y),#fff8dcee 0,#ffd16699 12%,#7a5cff66 30%,transparent 60%);animation:beam 3s ease-in-out}
+#beam::after{content:"";position:absolute;left:calc(var(--x) - 120vmax);top:calc(var(--y) - 120vmax);width:240vmax;height:240vmax;background:repeating-conic-gradient(#fff3 0 4deg,transparent 4deg 15deg);animation:strahl 3s linear}
+@keyframes beam{0%,100%{opacity:0}35%,65%{opacity:1}}@keyframes strahl{to{transform:rotate(140deg)}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next",Avenir,"Segoe UI",Roboto,system-ui,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+html{background:var(--bg)}body{color:var(--ink);font:16px/1.45 "Avenir Next",Avenir,"Segoe UI",Roboto,system-ui,sans-serif;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:700;letter-spacing:-.02em}h2{font-size:20px}
 button,input{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:10px;padding:8px 14px;background:var(--lift);font-weight:600}
@@ -105,6 +114,7 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 #bruno{grid-template-columns:1fr 1fr}#brunoD{width:min(400px,92vw)}#bruno #nice{grid-column:1/-1}#bruno button{background:var(--bg);padding-inline:6px;font-size:15px}
 #sayC{background:none;color:#5a1230;min-height:36px;margin-top:2px}
 #pfeil{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}#strich{fill:none;stroke:#14a89c;stroke-width:1.7;stroke-linecap:round;opacity:.92}#spitze path{fill:#14a89c}
+#welten button{background:var(--bg);padding-inline:4px;font-size:15px}#welten button[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
 #stations button{background:var(--bg);padding-inline:4px}#stations button[aria-pressed=true]{background:var(--hot);color:#3a0f1e}
 #chan{display:none;width:104px;min-height:32px;padding:2px 6px;font-size:13px;line-height:1.15}
 #vol{display:none;width:104px;height:28px;margin:0;accent-color:var(--hot)}
@@ -182,6 +192,8 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
 </style>
 </head>
 <body class="lobby">
+<div id="szene" aria-hidden="true"></div><div id="beam" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gw" x1="0" x2="1"><stop offset="0" stop-color="#fff6dc"/><stop offset=".45" stop-color="#f2d391"/><stop offset="1" stop-color="#c0913c"/></linearGradient><linearGradient id="gb" x1="0" x2="1"><stop offset="0" stop-color="#6f8fe0"/><stop offset=".4" stop-color="#33479c"/><stop offset="1" stop-color="#151d4d"/></linearGradient></defs></svg>
 <main>
 <section id="cams" aria-label="Kameras">
  <div class="cam">
@@ -230,12 +242,12 @@ body:not(.lobby) main{height:100%;--b:min(100vw - 24px,100dvh - max(262px,34dvh)
  <p class="small">Deine Kamera läuft nur, solange diese Seite im Vordergrund ist. Daran merkt Bruno auch, ob du krumm sitzt. Das Radio (Radio Swiss) hörst nur du.</p>
  <button class="main" id="close">Zurück zum Brett</button></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="main" id="dlgYes"></button><button id="dlgNo"></button></div></dialog>
-<dialog id="brunoD"><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="rat2">mir einen Tipp geben</button><button type="button" id="wie">sagen, wer vorn liegt</button><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button><button type="button" id="date">Bruna treffen</button></fieldset><div class="row"><button id="oktaMode"></button><button class="main" id="brunoX">Zurück zum Brett</button></div></dialog>
+<dialog id="brunoD"><fieldset id="bruno"><legend>Bruno soll</legend><button type="button" id="rat2">mir einen Tipp geben</button><button type="button" id="wie">sagen, wer vorn liegt</button><button type="button" id="nice"></button><button type="button" id="mal">Könige anmalen</button><button type="button" id="ball">zum Tanz bitten</button><button type="button" id="stroll">spazieren gehen</button><button type="button" id="date">Bruna treffen</button></fieldset><fieldset id="welten" style="margin-top:12px"><legend>Zauberer Bruno beamt uns nach</legend></fieldset><div class="row"><button id="oktaMode"></button><button class="main" id="brunoX">Zurück zum Brett</button></div></dialog>
 <dialog id="phone"><h2>Auf anderem Gerät weiterspielen</h2><p style="margin-top:6px">Scanne den Code mit der Kamera von iPhone oder iPad. Du behältst deinen Platz, die Partie geht dort weiter.</p><div id="qr"></div><div class="row"><button class="main" id="gone">Bin drüben, hier beenden</button><button id="ownCopy">Link kopieren</button><button id="stay">Abbrechen</button></div></dialog>
 <dialog id="promo"><p>Bauer verwandeln in</p><div class="row" id="promoRow"></div></dialog>
 <script src="vendor/peerjs-1.5.5.min.js"></script>
 <script src="vendor/mqtt-5.10.1.min.js"></script>
 <script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script type="module" src="schach.js?v=30"></script>
+<script type="module" src="schach.js?v=31"></script>
 </body>
 </html>
