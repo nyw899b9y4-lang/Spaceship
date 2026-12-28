@@ -290,7 +290,7 @@ function onData(d) {
     chat.filter(m => m.by === seat && !m.ok && Date.now() - m.at > 5000).forEach(chatSend); // unterwegs Verlorenes noch einmal
     draw(); drawCams(); media();
   } else if (d.t === 'rtc') signal(d);
-  else if (d.t === 'still') { if (typeof d.u === 'string' && d.u.length < 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.u) && you?.cam) { stillUrl(d.u); drawCams(); } }
+  else if (d.t === 'still') { if (typeof d.u === 'string' && d.u.length < 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.u) && you?.cam) { stillUrl(d.u); stillKing(d.u); drawCams(); } }
   else if (d.t === 'chat') chatIn(d);
   else if (d.t === 'got') { const m = chat.find(x => x.id === d.id); if (m && !m.ok) { m.ok = true; chatSave(); chatDraw(); } }
   else if (d.t === 'chatlog') chat.slice(-60).forEach(m => send({ t: 'chat', id: m.id, x: m.x, by: m.by, at: m.at, old: 1 }));
@@ -357,13 +357,16 @@ async function relayIn(topic, buf, retained) {
 function relayWatch() { if (rWas && !relayUp()) { rWas = false; if (!direct()) { you = you && { ...you, cam: false, mic: false }; stillUrl(''); drawNet(); drawCams(); } } }
 
 // Ohne Direktverbindung kein Video: dann alle paar Sekunden ein kleines, verschlüsseltes Standbild
-const stillC = document.createElement('canvas');
+const stillC = document.createElement('canvas'), stillIn = document.createElement('canvas');
+function stillKing(u) { // Standbild auch als Vorlage für den Comic-König
+  const i = new Image(); i.onload = () => { if (!i.width) return; stillIn.width = stillIn.videoWidth = i.width; stillIn.height = stillIn.videoHeight = i.height; stillIn.getContext('2d').drawImage(i, 0, 0); stillIn.fresh = true; }; i.src = u;
+}
 function stillUrl(u) { const i = $('stillYou'); if (u) i.src = u; else i.removeAttribute('src'); i.hidden = !u; }
 setInterval(() => {
   if (direct()) { if (!$('stillYou').hidden && pc?.connectionState === 'connected') stillUrl(''); return; }
   if (!seated || document.hidden || !cam || !relayUp() || you?.vis === false) return;
   const v = $('vMe'); if (!v.videoWidth) return;
-  stillC.width = 200; stillC.height = Math.round(200 * v.videoHeight / v.videoWidth);
+  stillC.width = 320; stillC.height = Math.round(320 * v.videoHeight / v.videoWidth);
   stillC.getContext('2d').drawImage(v, 0, 0, stillC.width, stillC.height);
   send({ t: 'still', u: stillC.toDataURL('image/jpeg', .5) });
 }, 2500);
@@ -642,7 +645,7 @@ let kings = store.get('kings') !== false, kingsBad = false;
 const kingsUi = () => { $('kings').textContent = kings ? 'Gesichter als Könige: an' : 'Gesichter als Könige: aus'; };
 $('kings').onclick = () => { kings = !kings; store.set('kings', kings); kingsUi(); };
 kingsUi();
-const source = { me: () => cam && $('vMe'), you: () => direct() && you?.cam && pc?.connectionState === 'connected' && $('vYou') };
+const source = { me: () => cam && $('vMe'), you: () => linked() && you?.cam && (direct() && pc?.connectionState === 'connected' ? $('vYou') : !$('stillYou').hidden && stillIn.videoWidth ? stillIn : null) };
 async function kingLoop() {
   let pause = 300;
   try {
@@ -653,6 +656,8 @@ async function kingLoop() {
       else if (!kingsBad) {
         try { await loadHeads(); } catch (e) { console.warn(e); kingsBad = true; setTimeout(() => { kingsBad = false; }, 60000); continue; }
         if (source[k]() !== v) { h.reset(); redraw ||= was; continue; } // inzwischen ausgeschaltet
+        if (v === stillIn && h.on && !stillIn.fresh) continue; // gleiches Standbild nicht neu zeichnen
+        stillIn.fresh = false;
         const t = performance.now();
         h.update(v, colorOf(k === 'me' ? seat : other(seat)) === 'w');
         if (k === 'me') posture(h, v);
