@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class Bruno {
   constructor(canvas) {
-    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0 };
+    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0 };
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const s = this.s = new T.Scene(), c = this.c = new T.PerspectiveCamera(28, 1, .1, 50);
@@ -24,13 +24,14 @@ export class Bruno {
     add(root, ball, bag, 0, -1.22, -.1, 1.62, .66, 1.2); add(root, ball, bag2, 0, -.2, -.85, 1.32, 1.25, .78);
     // Körper, zurückgelehnt
     const body = this.body = grp(root, 0, -.36, .5); body.rotation.x = -.16;
-    add(body, ball, fur, 0, 0, 0, .98, .98, .74); add(body, ball, light, 0, -.02, .26, .82, .84, .58);
+    add(body, ball, fur, 0, 0, 0, .98, .98, .74);
+    const belly = this.belly = grp(body, 0, -.1, .1); belly.position.set(0, 0, 0); add(belly, ball, light, 0, -.02, .26, .82, .84, .58);
     // Aufschrift auf dem Bauch, folgt der Wölbung
     const tc = document.createElement('canvas'); tc.width = tc.height = 384; const g = tc.getContext('2d');
     g.fillStyle = '#5a1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 138px "Arial Rounded MT Bold","Avenir Next",Arial,sans-serif';
     ['click', 'for', 'joke'].forEach((w, i) => g.fillText(w, 192, 72 + i * 118, 376));
     const tx = new T.CanvasTexture(tc); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
-    add(body, new T.SphereGeometry(1, 32, 24, Math.PI / 2 - .86, 1.72, Math.PI / 2 - .74, 1.36), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), 0, -.02, .26, .83, .85, .59);
+    add(belly, new T.SphereGeometry(1, 32, 24, Math.PI / 2 - .86, 1.72, Math.PI / 2 - .74, 1.36), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), 0, -.02, .26, .83, .85, .59);
     // Beine: ausgestreckt, ein Fuß wippt
     this.feet = [-1, 1].map(k => {
       const l = grp(root, k * .72, -1.34, .7); l.rotation.set(1.42, 0, -k * .34);
@@ -74,7 +75,7 @@ export class Bruno {
   talk(ms) { this.talkUntil = performance.now() + ms; }
   hush() { this.talkUntil = 0; }
   run(on) { if (on === this.on) return; this.on = on; if (on) { this.last = 0; requestAnimationFrame(this.frame); } }
-  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.c.aspect = w / h; this.c.position.z = 7.9 * Math.max(1, .93 / (w / h)); this.c.lookAt(.06, .04, 0); this.c.updateProjectionMatrix(); }
+  size(w, h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.c.aspect = w / h; this.c.position.z = 8.8 * Math.max(1, .95 / (w / h)); this.c.lookAt(.06, .04, 0); this.c.updateProjectionMatrix(); }
 
   frame(now) {
     if (!this.on) return;
@@ -93,17 +94,21 @@ export class Bruno {
     ease('lid', act === 'wow' ? 0 : act === 'doze' ? 1 : now < this.talkUntil ? .18 : .34, .12);
     ease('tilt', act === 'doze' ? .3 : act === 'wow' ? -.06 : 0, .06); ease('nod', act === 'nod' ? Math.sin(a * 3.2) * .16 + .1 : 0, .2);
     const say = now < this.talkUntil ? Math.max(0, Math.sin(t * 9) * .6 + Math.sin(t * 5.3) * .4) : 0; ease('mouth', act === 'wow' ? .8 : say, .4);
+    // Alle 12 Sekunden und bei jedem Spruch: Bauch wird dick, wackelt und geht wieder zurück
+    ease('fat', v.sip < .15 && act !== 'toast' && !idleSip && (t % 12 > 8.6 && t % 12 < 11 || (now < this.talkUntil && a < 2.4)) ? 1 : 0, .1);
     const breath = Math.sin(t * 1.15), beat = this.dancing ? Math.sin(t * Math.PI * 1.7) : 0;
-    this.body.scale.set(1 + breath * .012, 1 + breath * .016, 1 + breath * .025);
+    const fat = v.fat * (1 + Math.sin(t * 7) * .06);
+    this.body.scale.set(1 + breath * .012 + fat * .2, 1 + breath * .016 + fat * .03, 1 + breath * .025 + fat * .3);
+    this.belly.scale.set(1 + fat * .14, 1 + fat * .12, 1 + fat * .3);
     this.head.position.y = .62 + breath * .018;
     this.head.rotation.set(-.08 + v.nod + v.tilt * .5 + Math.abs(beat) * .05 - v.sip * .06, Math.sin(t * .33) * .16, Math.sin(t * .45) * .05 + v.tilt + beat * .05);
     const blink = t % 5.2 < .3 ? 1 : v.lid;
     for (const e of this.eyes) e.lid.rotation.x = lerp(-1.25, 1.2, blink);
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
-    const [l, r] = this.arms, w = v.wave, q = v.sip;
-    l.sh.rotation.set(lerp(-.45, -.5, w), 0, lerp(-.62, -2.25, w)); l.el.rotation.set(lerp(-.7, -.2, w), 0, lerp(.3, -.35 + Math.sin(t * 3.4) * .28, w));
-    r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q)); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));
+    const [l, r] = this.arms, w = v.wave, q = v.sip, mid = Math.sin(Math.PI * Math.min(1, Math.max(0, w))); // unterwegs nach vorn statt zur Seite
+    l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * .5); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 1.5, 0, lerp(.3, -2.45 + Math.sin(t * 3.4) * .2, w));
+    r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q) + fat * .14); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));
     this.root.updateMatrixWorld(true); r.h.getWorldPosition(this.p); this.root.worldToLocal(this.p);
     this.cup.position.set(this.p.x - .16, this.p.y + .12, this.p.z + .16); this.cup.rotation.set(-q * .5, 0, 0);
     this.steam.forEach((o, i) => { const u = (t * .35 + i / 3) % 1; o.position.set(Math.sin(u * 5 + i * 2) * .06, .26 + u * .5, 0); o.scale.setScalar(.035 + u * .05); o.material.opacity = .4 * (1 - u) * (1 - q); });

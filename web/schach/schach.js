@@ -520,7 +520,7 @@ setInterval(() => { // lange nichts passiert: Platz a lässt Bruno für beide et
 }, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=7'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=8'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
