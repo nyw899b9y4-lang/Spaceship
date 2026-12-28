@@ -2,7 +2,7 @@
 // Der öffentliche PeerJS-Vermittler bringt die Geräte nur zusammen.
 import { Chess } from './vendor/chess-1.4.0.js';
 import { Head, STYLES, load as loadHeads } from './kopf.js?v=24';
-import { JOKES, LINES, TIPS, ART } from './sprueche.js?v=24';
+import { JOKES, LINES, TIPS, ART } from './sprueche.js?v=26';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -204,6 +204,8 @@ function confirmBox(text, yes, no) {
 }
 $('menu').onclick = () => { $('name2').value = me.name; $('nice').textContent = `Kompliment für ${youName()}`; $('more').showModal(); };
 $('name2').onchange = () => { const n = $('name2').value.trim(); if (!n) { $('name2').value = me.name; return; } me.name = $('name').value = n; store.set('name', n); status(); };
+$('brunoB').onclick = () => { $('more').close(); $('brunoD').showModal(); };
+$('brunoX').onclick = () => $('brunoD').close();
 $('close').onclick = () => $('more').close();
 for (const id of ['draw', 'resign', 'again', 'own']) $(id).addEventListener('click', () => $('more').close());
 const newGame = () => ({ n: S.n + 1, flip: !S.flip, m: [], end: null, ask: null });
@@ -623,6 +625,7 @@ function showTip(k, i, x) {
   if (k === 'chat') return say(text, 'nod', { label: 'Chat öffnen', run: () => chatToggle(true) });
   if (k === 'walk') return stroll(x, text);
   if (k === 'dance') return ball(text);
+  if (k === 'bruna') return flirt(text, x);
   if (k === 'paint') return paint(text, String(x).split('-'), i);
   if (k === 'nice' && (x === 'a' || x === 'b')) {
     niceWho = other(x); fresh1.nice = fresh1.nice.filter(n => n !== i).concat(i); store.set('nett', fresh1.nice); // beide Geräte merken sich, was schon dran war
@@ -639,6 +642,7 @@ function tip() {
   if (!music && min > 1 && now - (done.on || 0) > 12 * 60000) return giveTip('on');
   if (music && mayTurn && now - radioSince > 8 * 60000) { const ids = Object.keys(STATIONS); return giveTip('swap', ids[(ids.indexOf(station) + 1) % ids.length]); }
   if (music && now - radioSince > 25000 && now - (done.dance || 0) > 6 * 60000) return giveTip('dance');
+  if (min > 8 && now - (done.bruna || 0) > 11 * 60000) { const q = freeCell(); if (q) return giveTip('bruna', q); }
   if (min > 6 && now - (done.paint || 0) > 9 * 60000) return giveTip('paint', newColors());
   if (min > 4 && now - (done.walk || 0) > 7 * 60000 && !walking) { const q = walkTarget(); if (q) return giveTip('walk', q); }
   if (linked() && min > 3 && !done.cam && !(cam && you?.cam)) return giveTip('cam');
@@ -667,18 +671,19 @@ async function ball(text) { // Tanz in Wellen: Schwarz, Weiß, Schwarz, Weiß, a
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Ein Ausflug: aufstehen, zu Feldern laufen, dort etwas tun, zurück in den Sitzsack
-async function trip(work) {
+async function trip(work, slow = 1) {
   const cv = $('oktaC'), btn = $('okta'); let at = 'none', here = { x: 0, y: 0 };
   walking = true;
   const go = async (to, pos, dir) => {
-    const ms = Math.min(7000, Math.max(1500, Math.hypot(pos.x - here.x, pos.y - here.y) * 11));
+    const ms = Math.min(7000, Math.max(1300, Math.hypot(pos.x - here.x, pos.y - here.y) * 11)) * slow;
     okta.dir = dir; okta.gait = true;
     const an = cv.animate([{ transform: at }, { transform: to }], { duration: ms, easing: 'linear', fill: 'forwards' });
     await Promise.race([an.finished, nap(ms + 400)]); okta.gait = false; at = to; here = pos;
   };
-  const visit = async cell => { // stellt sich neben das Feld; liefert die Seite, von der er kommt
+  const visit = async (cell, gap, part = 1) => { // part < 1: nur ein Stück des Weges // stellt sich neben das Feld; liefert die Seite, von der er kommt
     const h = btn.getBoundingClientRect(), c = cell.getBoundingClientRect(), side = h.left + h.width / 2 + here.x < c.left + c.width / 2 ? -1 : 1;
-    const x = c.left + c.width / 2 + side * (c.width * .3 + h.width * .3) - (h.left + h.width / 2), y = c.bottom - 2 - (h.top + h.height * okta.footAt());
+    let x = c.left + c.width / 2 + side * (gap ? h.width * gap : c.width * .3 + h.width * .3) - (h.left + h.width / 2), y = c.bottom - 2 - (h.top + h.height * okta.footAt());
+    if (part < 1) { x = here.x + (x - here.x) * part; y = here.y + (y - here.y) * part; }
     await go(`translate(${x}px,${y}px)`, { x, y }, x < here.x ? -1 : 1); okta.dir = -side; await nap(350); return side;
   };
   try {
@@ -687,7 +692,7 @@ async function trip(work) {
     await go('translate(0px,0px)', { x: 0, y: 0 }, here.x > 0 ? -1 : 1);
   } catch (e) { console.warn(e); }
   cv.getAnimations().forEach(x => x.cancel());
-  okta.dir = okta.step = 0; okta.gait = okta.bump = okta.conduct = okta.artist = false; btn.classList.remove('away'); btn.style.backgroundImage = ''; walking = false;
+  okta.dir = okta.step = 0; okta.gait = okta.bump = okta.conduct = okta.artist = okta.neck = okta.blush = false; btn.classList.remove('away'); btn.style.backgroundImage = ''; walking = false;
 }
 const cellOf = q => cells.find(c => c.dataset.q === q);
 async function stroll(q, text) {
@@ -725,10 +730,50 @@ async function paint(text, names, n) {
     }
   });
 }
-$('mal').onclick = () => { $('more').close(); if (!walking && !dancing) giveTip('paint', newColors()); };
-$('nice').onclick = () => { $('more').close(); giveTip('nice', other(seat)); };
-$('ball').onclick = () => { $('more').close(); if (dancing || walking) return; if (!tune) radioOn(station); giveTip('dance'); };
-$('stroll').onclick = () => { $('more').close(); const q = walkTarget(); if (q && !walking && !dancing) giveTip('walk', q); };
+// Bruna klettert aus einem leeren Feld und flirtet mit Bruno
+let bruna = null;
+function freeCell() { const l = []; for (const f of 'cdef') for (const n of '3456') if (!G.get(f + n)) l.push(f + n); return l.length ? l[pickI(l)] : null; }
+async function flirt(talk, q) {
+  const cell = cellOf(q), btn = $('okta');
+  if (walking || dancing || !cell || !okta || btn.hidden || !Array.isArray(talk)) return;
+  const speak = (j, ms) => { say(talk[j].replace(/^/, j % 2 ? '' : 'Bruna: '), ''); if (j % 2 === 0) { okta.hush(); bruna?.talk(ms); } else bruna?.hush(); };
+  if (still()) { for (const j of [0, 1]) { speak(j, 0); await nap(4500); } return; }
+  const box = $('bruna'), cv = $('brunaC'), hole = document.createElement('i'); hole.className = 'loch';
+  const place = () => { const h = btn.getBoundingClientRect(), c = cell.getBoundingClientRect(), ft = h.height * bruna.footAt(); Object.assign(box.style, { width: h.width + 'px', height: ft + 'px', left: c.left + c.width / 2 - h.width / 2 + 'px', top: c.bottom - c.height * .12 - ft + 'px' }); Object.assign(cv.style, { width: h.width + 'px', height: h.height + 'px' }); return h; };
+  const climb = (a, b, ms) => { const an = cv.animate([{ transform: `translateY(${a})` }, { transform: `translateY(${(parseFloat(a) * .45 + parseFloat(b) * .55)}%)`, offset: .45 }, { transform: `translateY(${(parseFloat(a) * .5 + parseFloat(b) * .5)}%)`, offset: .6 }, { transform: `translateY(${b})` }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); return Promise.race([an.finished, nap(ms + 400)]); };
+  try {
+    if (!bruna) { const { Bruno } = await import('./bruno.js?v=28'); bruna = new Bruno(cv, { fur: 0xc99a6b, deep: 0x9a6a45, light: 0xfff0dc, patch: 0x74492f, text: ['¡hola!'], flower: true, slim: true, standing: true }); }
+    box.hidden = false; const h = btn.getBoundingClientRect(); bruna.size(h.width, h.height); place();
+    cv.style.transform = 'translateY(105%)'; bruna.run(true); cell.append(hole); await nap(700);
+    walking = true; // ab hier gehört die Bühne den beiden
+    await climb('105%', '0%', 2600); okta.play('wow'); bruna.play('wave'); await nap(900);
+    const read = j => nap(Math.max(3800, talk[j].length * 62));
+    speak(0, 2600); okta.blush = true; await read(0); // sie spricht ihn quer übers Brett an, er wird rot
+    okta.neck = true; await nap(1300); speak(1, 0); okta.talk(2200); await read(1); // Kopfhörer runter, Antwort noch vom Sessel aus
+    await trip(async visit => {
+      okta.neck = okta.blush = true;
+      await visit(cell, .95, .3); okta.dir = 0; await nap(900); bruna.play('wave'); await nap(1100); // ein Stück, stehen bleiben, verlegen gucken
+      await visit(cell, .95, .45); okta.dir = 0; okta.play('nod'); await nap(1500);
+      const side = await visit(cell, .95); bruna.dir = side * .7; await nap(700);
+      for (let j = 2; j < talk.length; j++) { speak(j, 2600); if (j % 2) okta.talk(2400); if (j === 2) bruna.play('nod'); if (j === 3) { okta.play('wave'); setTimeout(() => { okta.bump = true; setTimeout(() => { okta.bump = false; }, 1000); }, 900); hearts(cell, side); } await read(j); }
+      bruna.dir = 0; bruna.play('wave'); await nap(1400); climb('0%', '105%', 2400); await nap(1500); okta.play('wave'); await nap(1100);
+    }, 1.5);
+  } catch (e) { console.warn(e); }
+  hole.remove(); walking = okta.neck = okta.blush = false; box.hidden = true; bruna?.run(false); if (bruna) bruna.dir = 0; cv.getAnimations().forEach(x => x.cancel());
+}
+function hearts(cell, side) {
+  const c = cell.getBoundingClientRect(), h = $('okta').getBoundingClientRect();
+  for (let i = 0; i < 9; i++) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 24 22'); e.innerHTML = '<path d="M12 21C3 14 1 10 1 6.500 1 3 3.500 1 6.500 1 9 1 11 2.500 12 4.500 13 2.500 15 1 17.500 1 20.500 1 23 3 23 6.500c0 3.500-2 7.500-11 14.500z"/>'; e.classList.add('herz');
+    e.style.left = c.left + c.width / 2 + side * h.width * .47 - 9 + 'px'; e.style.top = c.bottom - h.height * .62 + 'px'; document.body.append(e);
+    e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: `translate(${(Math.random() - .5) * 40}px,-26px) scale(1)`, opacity: 1, offset: .25 }, { transform: `translate(${(Math.random() - .5) * 90}px,${-80 - Math.random() * 50}px) scale(.8)`, opacity: 0 }], { duration: 2300, delay: i * 230, fill: 'both' }).finished.finally(() => e.remove());
+  }
+}
+$('date').onclick = () => { $('brunoD').close(); const q = freeCell(); if (q && !walking && !dancing) giveTip('bruna', q); };
+$('mal').onclick = () => { $('brunoD').close(); if (!walking && !dancing) giveTip('paint', newColors()); };
+$('nice').onclick = () => { $('brunoD').close(); giveTip('nice', other(seat)); };
+$('ball').onclick = () => { $('brunoD').close(); if (dancing || walking) return; if (!tune) radioOn(station); giveTip('dance'); };
+$('stroll').onclick = () => { $('brunoD').close(); const q = walkTarget(); if (q && !walking && !dancing) giveTip('walk', q); };
 // Haltung: Vergleich mit der eigenen Sitzposition der ersten Sekunden. Bleibt auf dem Gerät.
 let base = null, badSince = 0, slouch = false;
 function posture(h, v) {
@@ -742,7 +787,7 @@ function posture(h, v) {
 setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=24'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=28'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }

@@ -74,6 +74,16 @@ export const TIPS = {
   on: ['Ganz schön still hier. Schalte mal das Jazzradio an.', 'Mit etwas Jazz denkt es sich leichter. Soll ich?'],
   swap: ['Ich drehe mal am Radio. Jetzt kommt {s}.', 'Zeit für etwas anderes. Ich schalte um auf {s}.'],
   cam: ['Ich würde euch gern sehen. Magst du deine Kamera einschalten?'],
+  // Bruna und Bruno: abwechselnd, Bruna beginnt
+  bruna: [
+    ['Hallo. Ist hier noch ein Feld frei?', 'Für dich räume ich das ganze Brett. Morgen. Oder übermorgen.', 'Du bist ja ein richtiger Draufgänger.', 'Ich bin heute schon zweimal aufgestanden. Einmal davon für dich.'],
+    ['¡Hola, guapo! ¿Vienes mucho por aquí? || Hallo, Hübscher! Kommst du oft hierher?', 'Sí. Llevo tres semanas en esta silla. || Ja. Ich sitze seit drei Wochen in diesem Sessel.', 'Qué deportista. || Wie sportlich.', 'Por ti doy hasta dos pasos. || Für dich gehe ich sogar zwei Schritte.'],
+    ['Man sagt, du kannst sehr gut liegen.', 'Man übertreibt. Ich trainiere nur sehr viel.', 'Zeigst du mir das mal?', 'Gern. Aber ganz langsam, sonst wird mir schwindelig.'],
+    ['Dein Bauch ist ja noch runder, als alle erzählen.', 'Alles Charme. Und ein bisschen Kuchen.', 'Ich mag Kuchen.', 'Bruna, ich glaube, wir spielen auf derselben Farbe.'],
+    ['Ich bin den ganzen Weg von h8 hergeklettert.', 'Wann bist du losgegangen?', 'Im Oktober.', 'Du bist schnell. Das gefällt mir.'],
+    ['Bruno, wie viele Züge denkst du voraus?', 'Einen. Aber in dem kommst du vor.', 'Das war ja fast romantisch.', 'Ich habe seit Mittag daran gearbeitet.'],
+    ['¿Bailas? || Tanzt du?', 'Solo sentado. || Nur im Sitzen.', 'Entonces me siento contigo. || Dann setze ich mich zu dir.', 'Mi silla es tu silla. || Mein Sessel ist dein Sessel.'],
+  ],
   paint: [
     'Mütze auf, Pinsel raus. Heute bin ich Künstler. Stillhalten, Majestäten!',
     'Bruno Faultier, Maler. Meine Werke brauchen Zeit. Diese hier nur kurz.',

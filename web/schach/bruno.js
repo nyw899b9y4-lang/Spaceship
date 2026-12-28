@@ -5,8 +5,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class Bruno {
-  constructor(canvas) {
-    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0 }; this.conduct = false; this.artist = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
+  constructor(canvas, look = {}) { // look: andere Farben und Zubehör, z. B. für Bruna
+    this.look = look;
+    this.canvas = canvas; this.talkUntil = 0; this.act = ''; this.actAt = -1e6; this.dancing = false; this.on = false; this.v = { lid: .5, mouth: 0, wave: 0, sip: 0, tilt: 0, nod: 0, fat: 0, up: 0, con: 0, neck: 0, red: 0 }; this.neck = this.blush = false; this.conduct = false; this.artist = false; this.step = 0; this.dir = 0; this.gait = false; this.bump = false;
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const s = this.s = new T.Scene(), c = this.c = new T.PerspectiveCamera(28, 1, .1, 50);
@@ -15,7 +16,7 @@ export class Bruno {
     const rim = new T.DirectionalLight(0xffd166, 1.6); rim.position.set(4, 3, -4); s.add(rim);
     c.position.set(0, 1.2, 9); c.lookAt(0, .1, 0);
     const mat = (color, roughness = .8) => new T.MeshStandardMaterial({ color, roughness });
-    const fur = mat(0xa99a8c), deep = mat(0x7d6c61), light = mat(0xf0e2d0), patch = mat(0x5c4a44), dark = mat(0x22151a, .3), white = mat(0xffffff, .2), bag = mat(0x3f7fb5, .9), bag2 = mat(0x35709f, .9), gold = mat(0xffc94d, .4), claw = mat(0xfff3dc, .5), cupM = mat(0xf26d5b, .35), tea = mat(0x8a4a1f, .3);
+    const fur = mat(look.fur ?? 0xa99a8c), deep = mat(look.deep ?? 0x7d6c61), light = mat(look.light ?? 0xf0e2d0), patch = mat(look.patch ?? 0x5c4a44), dark = mat(0x22151a, .3), white = mat(0xffffff, .2), bag = mat(0x3f7fb5, .9), bag2 = mat(0x35709f, .9), gold = mat(0xffc94d, .4), claw = mat(0xfff3dc, .5), cupM = mat(0xf26d5b, .35), tea = mat(0x8a4a1f, .3);
     const ball = new T.SphereGeometry(1, 36, 26);
     const add = (p, g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
     const grp = (p, x, y, z) => { const o = new T.Group(); o.position.set(x, y, z); p.add(o); return o; };
@@ -30,7 +31,7 @@ export class Bruno {
     // Aufschrift auf dem Bauch, folgt der Wölbung
     const tc = document.createElement('canvas'); tc.width = tc.height = 384; const g = tc.getContext('2d');
     g.fillStyle = '#5a1230'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 138px "Arial Rounded MT Bold","Avenir Next",Arial,sans-serif';
-    ['click', 'for', 'joke'].forEach((w, i) => g.fillText(w, 192, 72 + i * 118, 376));
+    const words = look.text || ['click', 'for', 'joke']; words.forEach((w, i) => g.fillText(w, 192, 190 + (i - (words.length - 1) / 2) * 118, 376));
     const tx = new T.CanvasTexture(tc); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
     add(belly, new T.SphereGeometry(1, 32, 24, Math.PI / 2 - .86, 1.72, Math.PI / 2 - .74, 1.36), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), 0, -.02, .26, .83, .85, .59);
     // Beine: ausgestreckt, ein Fuß wippt
@@ -51,17 +52,26 @@ export class Bruno {
       const p = add(head, ball, patch, k * .37, .34, .64, .25, .15, .14); p.rotation.set(0, k * .42, k * -.42);
       const e = grp(head, k * .31, .375, .785); e.rotation.y = k * .3; add(e, ball, white, 0, 0, -.01, .115, .115, .06); add(e, ball, dark, 0, -.01, .025, .082, .092, .06); add(e, ball, white, .03, .03, .075, .026);
       const lid = grp(e, 0, 0, 0); const m = add(lid, new T.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), patch, 0, 0, 0, .135, .14, .105);
+      if (look.slim) { e.scale.set(1.5, 1.6, 1.15); p.scale.multiplyScalar(1.18); }
       return { lid, m, e };
     });
     add(head, ball, dark, 0, .24, .8, .13, .09, .09);
     const smile = add(head, new T.TorusGeometry(.21, .02, 8, 28, Math.PI * .84), dark, 0, .2, .795); smile.rotation.set(.18, 0, Math.PI * 1.08);
     this.mouth = add(head, ball, dark, 0, .0, .765, .1, .01, .05);
+    this.cheeks = [-1, 1].map(k => { const m = new T.MeshStandardMaterial({ color: 0xff5f7a, roughness: .8, transparent: true, opacity: 0 }); return add(head, ball, m, k * .47, .13, .62, .15, .1, .1); });
+    if (look.flower) { // Blüte im Haar, Wimpern, Halstuch
+      const f = grp(head, .62, .98, .34); for (let i = 0; i < 6; i++) add(f, ball, mat(0xff6f91, .6), Math.cos(i * 1.047) * .15, Math.sin(i * 1.047) * .15, 0, .115, .115, .06); add(f, ball, gold, 0, 0, .05, .09);
+      for (const k of [-1, 1]) for (const j of [0, 1, 2]) { const w = add(head, new T.ConeGeometry(.014, .13, 6), dark, k * (.33 + j * .07), .58 - j * .03, .84 - j * .05); w.rotation.z = -k * (.35 + j * .35); }
+      const sc = add(root, new T.TorusGeometry(.5, .11, 10, 30), mat(0x2f9e8f, .8), 0, .42, .38); sc.rotation.x = 1.35; sc.scale.y = .8;
+    }
     // Kopfhörer
-    const band = add(head, new T.TorusGeometry(.88, .055, 10, 40, Math.PI), gold, 0, .4, -.02); band.scale.y = .93;
-    for (const k of [-1, 1]) { const u = add(head, new T.CylinderGeometry(.25, .25, .17, 28), gold, k * .88, .36, 0); u.rotation.z = Math.PI / 2; const v = add(head, new T.CylinderGeometry(.27, .27, .1, 28), dark, k * .8, .36, 0); v.rotation.z = Math.PI / 2; }
+    if (!look.flower) {
+    const ph = this.phones = grp(head, 0, 0, 0); const band = add(ph, new T.TorusGeometry(.88, .055, 10, 40, Math.PI), gold, 0, .4, -.02); band.scale.y = .93;
+    for (const k of [-1, 1]) { const u = add(ph, new T.CylinderGeometry(.25, .25, .17, 28), gold, k * .88, .36, 0); u.rotation.z = Math.PI / 2; const v = add(ph, new T.CylinderGeometry(.27, .27, .1, 28), dark, k * .8, .36, 0); v.rotation.z = Math.PI / 2; }
+    }
     // Arme: Schulter, Ellbogen, Pfote
     this.arms = [-1, 1].map(k => {
-      const sh = grp(root, k * .92, .1, .3), up = add(sh, new T.CapsuleGeometry(.19, .5, 6, 16), fur, 0, -.32, 0), el = grp(sh, 0, -.66, 0);
+      const sh = grp(root, k * (look.slim ? .76 : .92), .1, .3), up = add(sh, new T.CapsuleGeometry(.19, .5, 6, 16), fur, 0, -.32, 0), el = grp(sh, 0, -.66, 0);
       add(el, new T.CapsuleGeometry(.175, .5, 6, 16), fur, 0, -.3, 0); const h = grp(el, 0, -.68, 0); add(h, ball, deep, 0, 0, 0, .19, .18, .18);
       for (const j of [-1, 0, 1]) { const w = add(h, new T.ConeGeometry(.045, .26, 10), claw, j * .1, -.22, .03); w.rotation.x = Math.PI; }
       return { sh, el, h, up };
@@ -74,6 +84,7 @@ export class Bruno {
     add(cup, new T.CylinderGeometry(.24, .19, .36, 28), cupM); add(cup, new T.CylinderGeometry(.205, .205, .02, 28), tea, 0, .175);
     const ear = add(cup, new T.TorusGeometry(.12, .035, 8, 20), cupM, .27, 0, 0);
     this.steam = [0, 1, 2].map(() => { const m = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }); return add(cup, ball, m, 0, .3, 0, .06); });
+    if (look.standing) { this.step = 1; this.v.up = 1; }
     this.frame = this.frame.bind(this); this.p = new T.Vector3();
   }
   // Leerer Sitzsack als Bild, damit er stehen bleibt, während Bruno unterwegs ist
@@ -104,8 +115,8 @@ export class Bruno {
     const a = (now - this.actAt) / 1000, act = a < 3.6 ? this.act : '', v = this.v, ease = (k, to, f = .09) => { v[k] = lerp(v[k], to, f); };
     // Von selbst: alle 20 Sekunden ein Schluck Tee, sonst dösen
     const idleSip = !this.step && !this.conduct && !act && now > this.talkUntil && t % 20 < 3;
-    ease('sip', act === 'toast' || idleSip ? 1 : 0, .07); ease('con', this.conduct ? 1 : 0, .07); ease('wave', this.conduct || act === 'wave' ? 1 : 0, .08);
-    ease('lid', act === 'wow' ? 0 : act === 'doze' ? 1 : now < this.talkUntil ? .18 : .34, .12);
+    ease('sip', act === 'toast' || idleSip ? 1 : 0, .07); ease('neck', this.neck ? 1 : 0, .07); ease('red', this.blush ? 1 : 0, .05); ease('con', this.conduct ? 1 : 0, .07); ease('wave', this.conduct || act === 'wave' ? 1 : 0, .08);
+    ease('lid', act === 'wow' ? 0 : act === 'doze' ? 1 : this.look.slim ? .12 : now < this.talkUntil ? .18 : .34, .12);
     ease('tilt', act === 'doze' ? .3 : act === 'wow' ? -.06 : 0, .06); ease('nod', act === 'nod' ? Math.sin(a * 3.2) * .16 + .1 : 0, .2);
     const say = now < this.talkUntil ? Math.max(0, Math.sin(t * 9) * .6 + Math.sin(t * 5.3) * .4) : 0; ease('mouth', act === 'wow' ? .8 : say, .4);
     // Alle 12 Sekunden und bei jedem Spruch: Bauch wird dick, wackelt und geht wieder zurück
@@ -113,11 +124,14 @@ export class Bruno {
     const breath = Math.sin(t * 1.15), beat = this.dancing ? Math.sin(t * Math.PI * 1.7) : 0;
     const fat = v.fat * (1 + Math.sin(t * 7) * .06);
     this.body.scale.set(1 + breath * .012 + fat * .2, 1 + breath * .016 + fat * .03, 1 + breath * .025 + fat * .3);
+    if (this.look.slim) { this.body.scale.x *= .8; this.body.scale.z *= .8; }
     this.belly.scale.set(1 + fat * .14, 1 + fat * .12, 1 + fat * .3);
     this.head.position.y = .62 + breath * .018;
     this.head.rotation.set(-.08 + v.nod + v.tilt * .5 + Math.abs(beat) * .05 - v.sip * .06, Math.sin(t * .33) * .16, Math.sin(t * .45) * .05 + v.tilt + beat * .05);
     const blink = t % 5.2 < .3 ? 1 : v.lid;
     for (const e of this.eyes) e.lid.rotation.x = lerp(-1.25, 1.2, blink);
+    this.cheeks.forEach(o => { o.material.opacity = v.red * .85; o.visible = v.red > .02; });
+    if (this.phones) { const k = v.neck; this.phones.position.set(0, lerp(0, -.5, k) + Math.sin(k * Math.PI) * .12, lerp(0, .5, k)); this.phones.rotation.x = lerp(0, -1.15, k); this.phones.scale.set(1, 1, lerp(1, .9, k)); }
     this.mouth.scale.y = .012 + v.mouth * .075; this.mouth.visible = v.mouth > .08;
     this.feet[0].rotation.x = Math.max(0, this.dancing ? beat : Math.sin(t * .9) * .4) * .3; this.feet[1].rotation.z = Math.sin(t * .7) * .06;
     // Aufstehen und watscheln
