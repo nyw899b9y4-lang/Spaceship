@@ -90,6 +90,9 @@ export class Bruno {
     requestAnimationFrame(this.frame);
     if (now - this.last < 38) return;
     this.last = now;
+    const beat50 = Math.floor(Date.now() / 50000); // alle 50 Sekunden, auf beiden Geräten etwa gleichzeitig
+    if (this.b50 !== undefined && beat50 !== this.b50 && !this.step && !calm && now > this.talkUntil) this.play('spin');
+    this.b50 = beat50;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     if (w !== this.w || h !== this.h) this.size(w, h);
     this.pose(now / 1000 * (calm ? .3 : 1), now); this.r.render(this.s, this.c);
@@ -119,7 +122,10 @@ export class Bruno {
     const u = v.up, st = this.gait ? Math.sin(t * 6.5) : 0;
     this.legs.forEach((o, i) => { const k = i ? 1 : -1; o.position.set(k * lerp(.72, .42, u), lerp(-1.34, -1.05, u), lerp(.7, .42, u)); o.rotation.set(lerp(1.42, Math.PI + k * st * .5, u), 0, -k * lerp(.34, .04, u)); });
     this.turn = lerp(this.turn ?? .12, this.dir ? this.dir * .95 : .12, .14);
-    this.root.rotation.set(this.bump ? .12 : 0, this.turn, st * .075 * u); this.root.position.y = Math.abs(st) * .07 * u;
+    // Einmal rundherum auf dem Sitzsack: langsam los, langsam aus
+    const sp = act === 'spin' && !this.step ? Math.min(1, a / 3.4) : 0, round = sp * sp * (3 - 2 * sp) * Math.PI * 2;
+    this.root.scale.setScalar(1 - Math.sin(sp * Math.PI) * .1); // damit beim Drehen nichts am Rand anstößt
+    this.root.rotation.set(this.bump ? .12 : 0, this.turn + round, st * .075 * u); this.root.position.y = Math.abs(st) * .07 * u;
     const [l, r] = this.arms, w = v.wave, q = v.sip, mid = Math.sin(Math.PI * Math.min(1, Math.max(0, w))); // unterwegs nach vorn statt zur Seite
     l.sh.rotation.set(lerp(-.45, -.35, w), 0, lerp(-.62 - fat * .12, -.6, w) + mid * 1.1); l.el.rotation.set(lerp(-.7, -.2, w) - mid * 2, 0, lerp(.3, -2.45 + Math.sin(t * 3.4) * .2, w));
     r.sh.rotation.set(lerp(-.55, -.9, q), 0, lerp(.55, .95, q) + fat * .14); r.el.rotation.set(lerp(-1.1, -2.1, q), 0, lerp(-.35, -.5, q));

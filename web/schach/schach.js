@@ -587,7 +587,7 @@ function comment(old) {
 }
 // Jeder Witz kommt nur einmal, bis alle dran waren. Beide Geräte merken sich dieselben. Jeder vierte ist spanisch.
 let told = (store.get('witze') || []).filter(i => JOKES[i]);
-function joke(i) { told = told.filter(x => x !== i).concat(i); store.set('witze', told); say(JOKES[i], ['toast', 'nod', 'wave', 'doze'][i % 4]); }
+function joke(i) { told = told.filter(x => x !== i).concat(i); store.set('witze', told); say(JOKES[i], ['toast', 'spin', 'wave', 'spin', 'doze'][i % 5]); }
 function tellJoke() {
   if (told.length >= JOKES.length) told = told.slice(-12); // von vorn, aber die letzten noch nicht wieder
   const left = JOKES.map((_, i) => i).filter(i => !told.includes(i)), es = left.filter(i => JOKES[i].includes(' || ')), de = left.filter(i => !es.includes(i));
@@ -686,7 +686,7 @@ function posture(h, v) {
 setInterval(tip, 5000);
 async function wakeOkta() {
   oktaUi();
-  try { const { Bruno } = await import('./bruno.js?v=18'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
+  try { const { Bruno } = await import('./bruno.js?v=21'); okta = new Bruno($('oktaC')); } catch (e) { console.warn(e); $('okta').hidden = true; return; }
   oktaUi(); okta.dancing = !!tune;
   setTimeout(() => { if (!S.m.length) line('hello', seat, 'wave'); }, 900);
 }
