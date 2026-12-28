@@ -716,9 +716,9 @@ $('stations').append(...Object.entries(STATIONS).map(([id, x]) => { const b = do
 radioUi();
 
 // ---------- Neue Fassung der Seite melden ----------
-const tag = async () => { try { const r = await fetch('./', { method: 'HEAD', cache: 'no-store' }); return r.ok ? r.headers.get('etag') : null; } catch { return null; } };
-let firstTag = null; tag().then(t => { firstTag = t; });
-setInterval(async () => { if (document.hidden) return; const t = await tag(); if (!t) return; if (!firstTag) firstTag = t; else if (t !== firstTag) $('update').hidden = false; }, 60000);
+const tag = async () => { try { const r = await fetch('./?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? (await r.text()).match(/schach\.js\?v=(\d+)/)?.[1] : null; } catch { return null; } };
+const firstTag = document.querySelector('script[src*="schach.js"]').src.match(/v=(\d+)/)?.[1];
+setInterval(async () => { if (document.hidden) return; const t = await tag(); if (t && +t > +firstTag) $('update').hidden = false; }, 60000);
 $('reload').onclick = () => location.reload();
 
 // ---------- Start ----------
