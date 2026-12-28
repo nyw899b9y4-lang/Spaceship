@@ -408,7 +408,11 @@ function makePc(id) {
   endMedia();
   const p = pc = new RTCPeerConnection(peer.options.config); pcId = id; pcAt = Date.now();
   const st = new MediaStream(); $('vYou').srcObject = st;
-  p.onicecandidate = e => e.candidate && send({ t: 'rtc', id, ice: e.candidate.toJSON() });
+  // Netzwerkwege erst nach Angebot/Antwort schicken, sonst verwirft sie die Gegenseite
+  let held = [];
+  const ice = c => send({ t: 'rtc', id, ice: c });
+  p.onicecandidate = e => { if (e.candidate) held ? held.push(e.candidate.toJSON()) : ice(e.candidate.toJSON()); };
+  p.sendSdp = () => { send({ t: 'rtc', id, sdp: { type: p.localDescription.type, sdp: p.localDescription.sdp } }); const h = held || []; held = null; h.forEach(ice); };
   p.ontrack = e => { st.addTrack(e.track); play(); };
   p.onconnectionstatechange = () => { if (p === pc) { if (p.connectionState === 'failed') { endMedia(); if (seat === 'b') send({ t: 'rtc', redo: 1 }); media(); } drawCams(); } };
   return p;
@@ -423,7 +427,7 @@ async function media() {
     senders = { video: p.addTransceiver('video', { direction: 'sendrecv' }).sender, audio: p.addTransceiver('audio', { direction: 'sendrecv' }).sender };
     await Promise.all([senders.video.replaceTrack(cam), senders.audio.replaceTrack(mic)]);
     await p.setLocalDescription(await p.createOffer());
-    send({ t: 'rtc', id, sdp: { type: p.localDescription.type, sdp: p.localDescription.sdp } });
+    p.sendSdp();
   } catch (e) { console.warn(e); }
 }
 let queue = Promise.resolve();
@@ -436,7 +440,7 @@ async function doSignal(d) {
     for (const t of p.getTransceivers()) { t.direction = 'sendrecv'; senders[t.receiver.track.kind] = t.sender; }
     await Promise.all([senders.video?.replaceTrack(cam), senders.audio?.replaceTrack(mic)]);
     await p.setLocalDescription(await p.createAnswer());
-    send({ t: 'rtc', id: d.id, sdp: { type: p.localDescription.type, sdp: p.localDescription.sdp } });
+    p.sendSdp();
   } else if (pc && d.id === pcId) {
     if (d.sdp?.type === 'answer') await pc.setRemoteDescription(d.sdp);
     else if (d.ice) await pc.addIceCandidate(d.ice);
